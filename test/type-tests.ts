@@ -211,6 +211,37 @@ const chainedNumericGuardCheck = (value: number) => {
 	}
 };
 
+// A guard that rejects a value of the very type it checks leaves nothing for the false branch, so it is `never`. The readme lists these guards, and these tests keep that list honest.
+const unknownIsRejectedByTruthy = (value: unknown) => {
+	if (!is.truthy(value)) {
+		expectTypeOf(value).toBeNever();
+	}
+};
+
+const numberIsRejectedByInRange = (value: number) => {
+	if (is.inRange(value, 10)) {
+		expectTypeOf(value).toEqualTypeOf<number>();
+	} else {
+		expectTypeOf(value).toBeNever();
+	}
+};
+
+const dateIsRejectedByValidDate = (value: Date) => {
+	if (is.validDate(value)) {
+		expectTypeOf(value).toEqualTypeOf<Date>();
+	} else {
+		expectTypeOf(value).toBeNever();
+	}
+};
+
+const numberIsRejectedByPropertyKey = (value: number) => {
+	if (is.propertyKey(value)) {
+		expectTypeOf(value).toEqualTypeOf<number>();
+	} else {
+		expectTypeOf(value).toBeNever();
+	}
+};
+
 const distinctNumericBrandsStayDistinct = (
 	positiveInteger: PositiveInteger,
 	negativeInteger: NegativeInteger,
@@ -507,6 +538,10 @@ oddIntegerCheck(1);
 positiveNumberCheck(1);
 negativeNumberCheck(-1);
 validLengthCheck(0);
+unknownIsRejectedByTruthy(false);
+numberIsRejectedByInRange(5);
+dateIsRejectedByValidDate(new Date());
+numberIsRejectedByPropertyKey(1);
 integerUnknownCheck(1);
 positiveIntegerUnknownCheck(1);
 integerMixedUnionCheck(1);

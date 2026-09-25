@@ -336,7 +336,7 @@ Returns `true` if the value is an `Object` and `Object.keys(value).length` is mo
 
 Returns `true` if the value is a `Set` and the `.size` is 0.
 
-##### .nonEmptySet(Value)
+##### .nonEmptySet(value)
 
 Returns `true` if the value is a `Set` and the `.size` is more than 0.
 
@@ -405,7 +405,7 @@ is.truthy(undefined);
 
 ##### .falsy(value)
 
-Returns `true` if `value` is one of: `false`, `0`, `''`, `null`, `undefined`, `NaN`.
+Returns `true` if `value` is one of: `false`, `0`, `0n`, `''`, `null`, `undefined`, `NaN`.
 
 ##### .nan(value)
 ##### .nullOrUndefined(value)
@@ -429,7 +429,7 @@ Returns `true` if `value` is a [safe integer](https://developer.mozilla.org/en-U
 
 ##### .plainObject(value)
 
-An object is plain if it's created by either `{}`, `new Object()`, or `Object.create(null)`.
+An object is plain if it's created by either `{}`, `new Object()`, or `Object.create(null)` and has no `Symbol.toStringTag` or `Symbol.iterator` property.
 
 ##### .iterable(value)
 ##### .asyncIterable(value)
@@ -759,6 +759,8 @@ padLeft('🦄', '🌈');
 //=> '🌈🦄'
 ```
 
+Some guards reject certain values of the type they check. For example, `is.number` rejects `NaN`. If the input already has that type, TypeScript incorrectly narrows the false branch to `never`. Other examples are `is.asyncFunction`, `is.propertyKey`, `is.inRange`, `is.validDate`, `is.nonEmptyMap`, `is.nonEmptySet`, `is.nonEmptyObject`, and `is.boundFunction`. With `is.truthy`, this can happen even when the input is `unknown`.
+
 ## Type assertions
 
 The type guards are also available as [type assertions](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-7.html#assertion-functions), which throw an error for unexpected types. It is a convenient one-line version of the often repetitive "if-not-expected-type-throw" pattern.
@@ -784,6 +786,16 @@ handleMovieRatingApiResponse({rating: 0.87, title: 'The Matrix'});
 
 // This throws an error.
 handleMovieRatingApiResponse({rating: '🦄'});
+```
+
+`assert.array()` and `assert.optional()` take an assertion, like `assert.number`, not a type guard, like `is.number`, which never throws.
+
+```js
+assert.array([1, '🦄'], assert.number);
+// Throws: Expected value which is `number`, received value of type `string`.
+
+assert.array([1, '🦄'], is.number);
+// Does not throw
 ```
 
 ### Negative assertion
@@ -882,6 +894,10 @@ badNumberAssumption(Promise.resolve('An unexpected string'));
 // This correctly throws an error because of the unexpected string value.
 goodNumberAssertion(Promise.resolve('An unexpected string'));
 ```
+
+## Security
+
+This package is for checking ordinary values. It is not a security boundary. A crafted object can pretend to be another type, for example, with `Symbol.toStringTag` or a `Proxy`, or make a check throw. We do not consider this a vulnerability.
 
 ## FAQ
 

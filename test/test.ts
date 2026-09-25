@@ -855,6 +855,31 @@ test('is.array supplemental', () => {
 	}, /Expected numbers/v);
 });
 
+test('assertions that take an assertion need an assertion function', () => {
+	// A type guard returns a boolean instead of throwing, so passing one does nothing. Documented in the readme.
+	assert.doesNotThrow(() => {
+		isAssert.array([1, '🦄'], is.number); // eslint-disable-line @typescript-eslint/strict-void-return
+	});
+
+	assert.doesNotThrow(() => {
+		isAssert.optional('🦄', is.number); // eslint-disable-line @typescript-eslint/strict-void-return
+	});
+
+	assert.throws(() => {
+		isAssert.array([1, '🦄'], isAssert.number);
+	}, {
+		name: 'TypeError',
+		message: 'Expected value which is `number`, received value of type `string`.',
+	});
+
+	assert.throws(() => {
+		isAssert.optional(1, isAssert.string);
+	}, {
+		name: 'TypeError',
+		message: 'Expected value which is `string`, received value of type `number`.',
+	});
+});
+
 test('is.arrayOf', () => {
 	const isStringArray = is.arrayOf(is.string);
 	assert.ok(isStringArray(['a', 'b', 'c']));
