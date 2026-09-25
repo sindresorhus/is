@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-empty-function, @stylistic/curly-newline, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/prefer-nullish-coalescing, @typescript-eslint/no-unsafe-argument */
+/* eslint-disable @typescript-eslint/no-empty-function, @stylistic/curly-newline, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-floating-promises */
 import {Buffer} from 'node:buffer';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -919,16 +919,17 @@ test('is.asyncGeneratorFunction supplemental', () => {
 });
 
 test('is.enumCase', () => {
-	enum NonNumericalEnum {
-		Key1 = 'key1',
-		Key2 = 'key2',
-	}
+	/* eslint-disable @typescript-eslint/naming-convention -- The fixtures below mirror the runtime shape of TypeScript enums, including their PascalCase member names. */
+	// TypeScript `enum` syntax compiles to plain objects, which is all `is.enumCase` ever inspects. Plain objects are used so the test file stays within Node's erasable TypeScript syntax.
+	const NonNumericalEnum = {
+		Key1: 'key1',
+		Key2: 'key2',
+	} as const;
 
-	enum NumericKeyStringEnum {
-		// eslint-disable-next-line @stylistic/quote-props
-		'0' = 'zero',
-		'01' = 'padded',
-	}
+	const NumericKeyStringEnum = {
+		0: 'zero',
+		'01': 'padded',
+	} as const;
 
 	assert.ok(is.enumCase('key1', NonNumericalEnum));
 	assert.doesNotThrow(() => {
@@ -949,10 +950,13 @@ test('is.enumCase', () => {
 		isAssert.enumCase('padded', NumericKeyStringEnum);
 	});
 
-	enum NumericalEnum {
-		Key1 = 0,
-		Key2 = 1,
-	}
+	// A numeric TypeScript enum has reverse mappings at runtime (`{Key1: 0, Key2: 1, 0: 'Key1', 1: 'Key2'}`), which must not count as enum cases.
+	const NumericalEnum = {
+		Key1: 0,
+		Key2: 1,
+		0: 'Key1',
+		1: 'Key2',
+	} as const;
 
 	assert.ok(is.enumCase(0, NumericalEnum));
 	assert.ok(is.enumCase(1, NumericalEnum));
@@ -965,14 +969,15 @@ test('is.enumCase', () => {
 		isAssert.enumCase('Key1', NumericalEnum);
 	});
 
-	enum HeterogeneousEnum {
-		A = 1,
-		B = 'hello',
-	}
+	const HeterogeneousEnum = {
+		A: 1,
+		B: 'hello',
+	} as const;
 
 	assert.ok(is.enumCase(1, HeterogeneousEnum));
 	assert.ok(is.enumCase('hello', HeterogeneousEnum));
 	assert.strictEqual(is.enumCase('A', HeterogeneousEnum), false);
+	/* eslint-enable @typescript-eslint/naming-convention */
 });
 
 test('is.directInstanceOf', () => {
@@ -1055,7 +1060,7 @@ test('is.urlString', () => {
 	if (is.urlString(value)) {
 		// ✅ In true branch: value is narrowed to UrlString
 		expectTypeOf(value).toEqualTypeOf<UrlString>();
-		expectTypeOf(value).toMatchTypeOf<string>();
+		expectTypeOf(value).toExtend<string>();
 	} else {
 		// ✅ In false branch: value remains unknown (not incorrectly narrowed)
 		expectTypeOf(value).toEqualTypeOf<unknown>();
@@ -1074,7 +1079,7 @@ test('is.urlString', () => {
 	if (is.nan(value)) {
 		// ✅ In true branch: value is narrowed to the branded NaN type
 		expectTypeOf(value).toEqualTypeOf<NaNType>();
-		expectTypeOf(value).toMatchTypeOf<number>();
+		expectTypeOf(value).toExtend<number>();
 	} else {
 		// ✅ In false branch: value remains unknown (not incorrectly narrowed)
 		expectTypeOf(value).toEqualTypeOf<unknown>();
@@ -2457,7 +2462,8 @@ test('custom assertion message', () => {
 	});
 
 	assertThrowsTypeErrorWithMessage(() => {
-		enum Enum {}
+		// eslint-disable-next-line @typescript-eslint/naming-convention -- Mirrors an empty TypeScript enum.
+		const Enum = {};
 		isAssert.enumCase('invalid', Enum, message);
 	});
 
@@ -2762,9 +2768,10 @@ test('isAssert.not', () => {
 	assert.deepStrictEqual(new Set(keysOf(isAssert.not)), new Set(keysOf(notAssertionFixtures)));
 
 	for (const type of keysOf(notAssertionFixtures)) {
-		const {nonFixture, typeDescription} = notAssertionFixtures[type];
+		const typeFixtures = notAssertionFixtures[type];
+		const {nonFixture, typeDescription} = typeFixtures;
 		const testAssert = isAssert.not[type];
-		const fixtures = 'fixtures' in notAssertionFixtures[type] ? notAssertionFixtures[type].fixtures : [notAssertionFixtures[type].fixture];
+		const fixtures = 'fixtures' in typeFixtures ? typeFixtures.fixtures : [typeFixtures.fixture];
 
 		for (const fixture of fixtures) {
 			assert.throws(() => {
