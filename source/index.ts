@@ -697,15 +697,11 @@ export function isInfinite(value: unknown): boolean {
 
 export function isInRange(value: number, range: number | [number, number]): value is number {
 	if (isNumber(range)) {
-		return value >= Math.min(0, range) && value <= Math.max(range, 0);
+		return isNumber(value) && value >= Math.min(0, range) && value <= Math.max(range, 0);
 	}
 
-	if (isArray(range) && range.length === 2) {
-		if (Number.isNaN(range[0]) || Number.isNaN(range[1])) {
-			throw new TypeError(`Invalid range: ${JSON.stringify(range)}`);
-		}
-
-		return value >= Math.min(...range) && value <= Math.max(...range);
+	if (isArray(range) && range.length === 2 && isNumber(range[0]) && isNumber(range[1])) {
+		return isNumber(value) && value >= Math.min(...range) && value <= Math.max(...range);
 	}
 
 	throw new TypeError(`Invalid range: ${JSON.stringify(range)}`);

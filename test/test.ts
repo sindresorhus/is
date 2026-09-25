@@ -1608,6 +1608,16 @@ test('is.inRange', () => {
 		is.inRange(5, [0, Number.NaN]);
 	}, TypeError);
 
+	assert.throws(() => {
+		// @ts-expect-error invalid argument
+		is.inRange(0, [0, null]);
+	}, TypeError);
+
+	// @ts-expect-error invalid argument
+	assert.strictEqual(is.inRange('3', 10), false);
+	// @ts-expect-error invalid argument
+	assert.strictEqual(is.inRange('3', [0, 10]), false);
+
 	assert.doesNotThrow(() => {
 		isAssert.inRange(x, [0, 5]);
 	});
