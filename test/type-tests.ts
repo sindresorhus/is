@@ -6,6 +6,7 @@ import is, {
 	assertNotString,
 	assertNotUndefined,
 	type EvenInteger,
+	type Falsy,
 	type FiniteNumber,
 	type Integer,
 	type NaN as NaNType,
@@ -21,6 +22,7 @@ import is, {
 	type Primitive,
 	type SafeInteger,
 	type ValidLength,
+	type Whitespace,
 } from '../source/index.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-restricted-types
@@ -35,6 +37,7 @@ type UnknownNotPrimitive<Forbidden extends Primitive> = Exclude<Primitive, Forbi
 const nanCheck = (value: number) => {
 	if (is.nan(value)) {
 		const _: NaNType = value;
+		expectTypeOf(value).toExtend<Falsy>();
 	} else {
 		const _: number = value;
 	}
@@ -221,6 +224,124 @@ const distinctNumericBrandsStayDistinct = (
 	return negativeInteger;
 };
 
+const arrayWithGenericGuardCheck = (value: unknown) => {
+	if (is.array(value, is.array<number>)) {
+		expectTypeOf(value).toEqualTypeOf<number[][]>();
+	}
+
+	if (is.array(value, is.integer)) {
+		expectTypeOf(value[0]!).toEqualTypeOf<Integer>();
+	}
+
+	if (is.array<number>(value, (item): item is number => Number.isFinite(item) && item >= 0)) {
+		expectTypeOf(value).toEqualTypeOf<number[]>();
+	}
+};
+
+const asyncGeneratorFunctionCheck = (value: unknown) => {
+	if (is.asyncGeneratorFunction(value)) {
+		expectTypeOf(value()).toEqualTypeOf<AsyncGenerator>();
+	}
+};
+
+type GeneratorOrPromiseFactory = (() => AsyncGenerator<number>) | (() => Promise<number>);
+
+const asyncGeneratorFunctionUnionCheck = (value: GeneratorOrPromiseFactory) => {
+	if (is.asyncGeneratorFunction(value)) {
+		expectTypeOf(value()).toEqualTypeOf<AsyncGenerator<number>>();
+	} else {
+		// A regular function can return an async generator.
+		expectTypeOf(value).toEqualTypeOf<GeneratorOrPromiseFactory>();
+	}
+
+	isAssert.asyncGeneratorFunction(value);
+	expectTypeOf(value()).toEqualTypeOf<AsyncGenerator<number>>();
+};
+
+const asyncGeneratorFunctionWithArgumentCheck = (value: ((input: string) => AsyncGenerator<number>) | ((input: number) => Promise<number>)) => {
+	if (is.asyncGeneratorFunction(value)) {
+		expectTypeOf(value('abc')).toEqualTypeOf<AsyncGenerator<number>>();
+	}
+
+	isAssert.asyncGeneratorFunction(value);
+	expectTypeOf(value('abc')).toEqualTypeOf<AsyncGenerator<number>>();
+};
+
+async function * generateStrings() {
+	yield 'abc';
+}
+
+const asyncGeneratorFunctionIterableCheck = (value: (() => AsyncIterable<string>) | (() => AsyncGenerator<number>)) => {
+	if (is.asyncGeneratorFunction(value)) {
+		expectTypeOf(value()).toEqualTypeOf<AsyncGenerator<string> | AsyncGenerator<number>>();
+	}
+
+	isAssert.asyncGeneratorFunction(value);
+	expectTypeOf(value()).toEqualTypeOf<AsyncGenerator<string> | AsyncGenerator<number>>();
+};
+
+const asyncGeneratorFunctionIteratorCheck = (value: () => AsyncIterator<string, void, number>) => {
+	if (is.asyncGeneratorFunction(value)) {
+		expectTypeOf(value()).toEqualTypeOf<AsyncGenerator<string, void, number>>();
+	}
+
+	isAssert.asyncGeneratorFunction(value);
+	expectTypeOf(value()).toEqualTypeOf<AsyncGenerator<string, void, number>>();
+};
+
+const asyncGeneratorFunctionBroadReturnCheck = (value: () => unknown, mixed: () => Promise<number> | AsyncGenerator<number, void, string>, callback: () => void) => {
+	if (is.asyncGeneratorFunction(value)) {
+		expectTypeOf(value()).toEqualTypeOf<AsyncGenerator>();
+	}
+
+	if (is.asyncGeneratorFunction(mixed)) {
+		expectTypeOf(mixed()).toEqualTypeOf<AsyncGenerator<number, void, string>>();
+	}
+
+	if (is.asyncGeneratorFunction(callback)) {
+		expectTypeOf(callback()).toEqualTypeOf<AsyncGenerator>();
+	}
+
+	isAssert.asyncGeneratorFunction(value);
+	expectTypeOf(value()).toEqualTypeOf<AsyncGenerator>();
+	isAssert.asyncGeneratorFunction(mixed);
+	expectTypeOf(mixed()).toEqualTypeOf<AsyncGenerator<number, void, string>>();
+	isAssert.asyncGeneratorFunction(callback);
+	expectTypeOf(callback()).toEqualTypeOf<AsyncGenerator>();
+};
+
+const whitespaceStringCheck = (value: unknown) => {
+	if (is.whitespaceString(value)) {
+		expectTypeOf(value).toEqualTypeOf<Whitespace>();
+	}
+};
+
+const readonlyTupleCheck = (value: unknown) => {
+	const range = [0, 5] as const;
+	is.inRange(3, range);
+	isAssert.inRange(3, range);
+
+	const guards = [is.string, is.number] as const;
+	if (is.tupleLike(value, guards)) {
+		expectTypeOf(value).toEqualTypeOf<[string, number]>();
+	}
+
+	const frozenGuards = Object.freeze([is.string, is.number]);
+	if (is.tupleLike(value, frozenGuards)) {
+		expectTypeOf(value[0]).toEqualTypeOf<string | number | undefined>();
+	}
+
+	isAssert.tupleLike(value, frozenGuards);
+	expectTypeOf(value).toEqualTypeOf<Array<string | number>>();
+};
+
+const tupleLengthMismatchCheck = (value: string[] | number) => {
+	const guards = Object.freeze([is.string]);
+	if (!is.tupleLike(value, guards)) {
+		expectTypeOf(value).toEqualTypeOf<string[] | number>();
+	}
+};
+
 const assertNotUndefinedCheck = (value: string | undefined) => {
 	isAssert.not.undefined(value);
 	expectTypeOf(value).toEqualTypeOf<string>();
@@ -391,6 +512,22 @@ positiveIntegerUnknownCheck(1);
 integerMixedUnionCheck(1);
 positiveNumberMixedUnionCheck(1);
 chainedNumericGuardCheck(1);
+arrayWithGenericGuardCheck([1]);
+asyncGeneratorFunctionCheck(undefined);
+asyncGeneratorFunctionUnionCheck(async function * () {
+	yield 1;
+});
+asyncGeneratorFunctionWithArgumentCheck(async function * (input: string) {
+	yield input.length;
+});
+asyncGeneratorFunctionIterableCheck(generateStrings);
+asyncGeneratorFunctionIteratorCheck(generateStrings);
+asyncGeneratorFunctionBroadReturnCheck(generateStrings, async function * () {
+	yield 1;
+}, generateStrings); // eslint-disable-line @typescript-eslint/strict-void-return -- TypeScript allows a generator where a void callback is expected.
+whitespaceStringCheck(' ');
+readonlyTupleCheck(['🦄', 1]);
+tupleLengthMismatchCheck([]);
 distinctNumericBrandsStayDistinct(42 as PositiveInteger, -1 as NegativeInteger, 0 as ValidLength);
 assertNotUndefinedCheck('🦄');
 assertNotUndefinedUnknownCheck('🦄');

@@ -55,7 +55,7 @@ export type ObservableLike = {
 };
 
 // eslint-disable-next-line @typescript-eslint/no-restricted-types
-export type Falsy = false | 0 | 0n | '' | null | undefined;
+export type Falsy = false | 0 | 0n | '' | null | undefined | NaN;
 
 // eslint-disable-next-line @typescript-eslint/no-restricted-types
 export type WeakRef<T extends object> = {
@@ -76,7 +76,10 @@ export type Predicate = (value: unknown) => boolean;
 
 export type NonEmptyString = string & {0: string};
 
-export type Whitespace = ' ';
+/**
+A string that consists only of whitespace characters.
+*/
+export type Whitespace = string & Brand<'__whitespaceBrand'>;
 
 type Brand<Key extends string> = Readonly<Record<Key, true>>;
 

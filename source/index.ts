@@ -404,6 +404,7 @@ function isAbsoluteModule2(remainder: 0 | 1) {
 }
 
 type TypeGuard<T> = (value: unknown) => value is T;
+type GuardedType<Guard> = Guard extends TypeGuard<infer Value> ? Value : never;
 
 function validatePredicateArray(predicateArray: readonly Predicate[], allowEmpty: boolean) {
 	if (predicateArray.length === 0) {
@@ -484,6 +485,9 @@ export function isOptional<T>(value: unknown, predicate: (value: unknown) => val
 	return isUndefined(value) || predicate(value);
 }
 
+// The first overload infers the element type from a generic guard, like `is.integer`. Two type parameters let `is.array<number>` select the second overload.
+export function isArray<T, Guard extends TypeGuard<T>>(value: unknown, assertion: Guard): value is Array<GuardedType<Guard>>;
+export function isArray<T = unknown>(value: unknown, assertion?: (value: T) => value is T): value is T[];
 export function isArray<T = unknown>(value: unknown, assertion?: (value: T) => value is T): value is T[] {
 	if (!Array.isArray(value)) {
 		return false;
@@ -517,7 +521,24 @@ export function isAsyncGenerator(value: unknown): value is AsyncGenerator {
 	return isAsyncIterable(value) && isFunction((value as AsyncGenerator).next) && isFunction((value as AsyncGenerator).throw);
 }
 
-export function isAsyncGeneratorFunction(value: unknown): value is ((...arguments_: any[]) => Promise<unknown>) {
+// TypeScript's `AsyncGeneratorFunction` also requires a construct signature, which async generator functions do not have.
+type AsyncGeneratorCallable = (...arguments_: any[]) => AsyncGenerator;
+
+// Keep each possible generator return type, including broader types like `AsyncIterable` and `unknown`.
+type AsyncGeneratorSignature<Arguments extends unknown[], Result> = Result extends AsyncIterable<infer Item, infer Return, infer Next> | AsyncIterator<infer Item, infer Return, infer Next>
+	? (...arguments_: Arguments) => AsyncGenerator<Item, Return, Next>
+	// Compare functions because a callback typed as returning `void` can return any value.
+	: (() => AsyncGenerator<any>) extends (() => Result) ? (...arguments_: Arguments) => AsyncGenerator : never;
+
+// Preserve existing generator signatures. Put a refined signature first so it wins overload resolution.
+type AsyncGeneratorFunctionOf<Input> = Input extends AsyncGeneratorCallable
+	? Input
+	: Input extends (...arguments_: infer Arguments) => infer Result
+		? AsyncGeneratorSignature<Arguments, Result> & Input
+		: AsyncGeneratorCallable & Input;
+
+// A regular function can also return an async generator, so keep it in the false branch.
+export function isAsyncGeneratorFunction<Input>(value: Input): value is AsyncGeneratorFunctionOf<Input> & {readonly __asyncGeneratorFunctionBrand: true} {
 	return getObjectType(value) === 'AsyncGeneratorFunction';
 }
 
@@ -695,7 +716,7 @@ export function isInfinite(value: unknown): boolean {
 	return value === Number.POSITIVE_INFINITY || value === Number.NEGATIVE_INFINITY;
 }
 
-export function isInRange(value: number, range: number | [number, number]): value is number {
+export function isInRange(value: number, range: number | readonly [number, number]): value is number {
 	if (isNumber(range)) {
 		return isNumber(value) && value >= Math.min(0, range) && value <= Math.max(range, 0);
 	}
@@ -909,15 +930,14 @@ export function isTruthy<T>(value: T | Falsy): value is T {
 	return Boolean(value);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-restricted-types
-type ResolveTypesOfTypeGuardsTuple<TypeGuardsOfT, ResultOfT extends unknown[] = []> =
-	TypeGuardsOfT extends [TypeGuard<infer U>, ...infer TOthers]
-		? ResolveTypesOfTypeGuardsTuple<TOthers, [...ResultOfT, U]>
-		: TypeGuardsOfT extends undefined[]
-			? ResultOfT
-			: never;
+type ResolveTypesOfTypeGuardsTuple<Guards> = {
+	[Index in keyof Guards]: GuardedType<Guards[Index]>;
+};
 
-export function isTupleLike<T extends Array<TypeGuard<unknown>>>(value: unknown, guards: [...T]): value is ResolveTypesOfTypeGuardsTuple<T> {
+// When the guard count is unknown, an array of the right element type can still fail the length check. Keep it in the false branch.
+type MatchedTuple<Guards extends Array<TypeGuard<unknown>>> = ResolveTypesOfTypeGuardsTuple<Guards> & (number extends Guards['length'] ? {readonly __tupleLikeBrand: true} : unknown);
+
+export function isTupleLike<T extends Array<TypeGuard<unknown>>>(value: unknown, guards: readonly [...T]): value is MatchedTuple<T> {
 	if (isArray(guards) && isArray(value) && guards.length === value.length) {
 		return guards.every((guard, index) => guard(value[index]));
 	}
@@ -1077,7 +1097,7 @@ type Assert = {
 	nativePromise: <T = unknown>(value: unknown, message?: string) => asserts value is Promise<T>;
 	promise: <T = unknown>(value: unknown, message?: string) => asserts value is Promise<T>;
 	generatorFunction: (value: unknown, message?: string) => asserts value is GeneratorFunction;
-	asyncGeneratorFunction: (value: unknown, message?: string) => asserts value is AsyncGeneratorFunction;
+	asyncGeneratorFunction: typeof assertAsyncGeneratorFunction;
 	// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 	asyncFunction: (value: unknown, message?: string) => asserts value is Function;
 	// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
@@ -1119,7 +1139,7 @@ type Assert = {
 	plainObject: <Value = unknown>(value: unknown, message?: string) => asserts value is Record<PropertyKey, Value>;
 	typedArray: (value: unknown, message?: string) => asserts value is TypedArray;
 	arrayLike: <T = unknown>(value: unknown, message?: string) => asserts value is ArrayLike<T>;
-	tupleLike: <T extends Array<TypeGuard<unknown>>>(value: unknown, guards: [...T], message?: string) => asserts value is ResolveTypesOfTypeGuardsTuple<T>;
+	tupleLike: <T extends Array<TypeGuard<unknown>>>(value: unknown, guards: readonly [...T], message?: string) => asserts value is ResolveTypesOfTypeGuardsTuple<T>;
 	htmlElement: (value: unknown, message?: string) => asserts value is HTMLElement;
 	observable: (value: unknown, message?: string) => asserts value is ObservableLike;
 	nodeStream: (value: unknown, message?: string) => asserts value is NodeStream;
@@ -1149,7 +1169,7 @@ type Assert = {
 
 	// Two arguments.
 	directInstanceOf: <T>(instance: unknown, class_: Class<T>, message?: string) => asserts instance is T;
-	inRange: (value: number, range: number | [number, number], message?: string) => asserts value is number;
+	inRange: (value: number, range: number | readonly [number, number], message?: string) => asserts value is number;
 
 	not: NotAssert;
 
@@ -1484,7 +1504,7 @@ export function assertAsyncGenerator(value: unknown, message?: string): asserts 
 	}
 }
 
-export function assertAsyncGeneratorFunction(value: unknown, message?: string): asserts value is AsyncGeneratorFunction {
+export function assertAsyncGeneratorFunction<Input>(value: Input, message?: string): asserts value is AsyncGeneratorFunctionOf<Input> {
 	if (!isAsyncGeneratorFunction(value)) {
 		throw new TypeError(message ?? typeErrorMessage('AsyncGeneratorFunction', value));
 	}
@@ -1681,7 +1701,7 @@ export function assertInfinite(value: unknown, message?: string): asserts value 
 	}
 }
 
-export function assertInRange(value: number, range: number | [number, number], message?: string): asserts value is number {
+export function assertInRange(value: number, range: number | readonly [number, number], message?: string): asserts value is number {
 	if (!isInRange(value, range)) {
 		throw new TypeError(message ?? typeErrorMessage('in range', value));
 	}
@@ -1924,7 +1944,7 @@ export function assertTruthy<T>(value: T | Falsy, message?: string): asserts val
 	}
 }
 
-export function assertTupleLike<T extends Array<TypeGuard<unknown>>>(value: unknown, guards: [...T], message?: string): asserts value is ResolveTypesOfTypeGuardsTuple<T> {
+export function assertTupleLike<T extends Array<TypeGuard<unknown>>>(value: unknown, guards: readonly [...T], message?: string): asserts value is ResolveTypesOfTypeGuardsTuple<T> {
 	if (!isTupleLike(value, guards)) {
 		throw new TypeError(message ?? typeErrorMessage('tuple-like', value));
 	}
@@ -2030,6 +2050,7 @@ export type {
 	ArrayLike,
 	Class,
 	EvenInteger,
+	Falsy,
 	FiniteNumber,
 	Integer,
 	NaN,
@@ -2037,6 +2058,7 @@ export type {
 	NegativeInteger,
 	NegativeNumber,
 	NodeStream,
+	NonEmptyString,
 	NonNegativeInteger,
 	NonNegativeNumber,
 	ObservableLike,
@@ -2050,4 +2072,5 @@ export type {
 	TypedArray,
 	UrlString,
 	ValidLength,
+	Whitespace,
 } from './types.ts';

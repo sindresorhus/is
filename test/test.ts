@@ -1228,14 +1228,10 @@ test('is.falsy', () => {
 		function_(booleans[0]);
 	}
 
-	// Checks that `isAssert.falsy` narrow downs number type to `0`.
-	{
-		const bits = [0, -0, 1];
-		const function_ = (value?: 0) => value;
-		isAssert.falsy(bits[0]);
-		function_(bits[0]);
-		isAssert.falsy(bits[1]);
-		function_(bits[1]);
+	// Checks that `isAssert.falsy` narrows a number to `0` or `NaN`.
+	for (const value of [0, -0, Number.NaN]) {
+		isAssert.falsy(value);
+		expectTypeOf(value).toEqualTypeOf<0 | NaNType>();
 	}
 
 	// Checks that `isAssert.falsy` narrow downs bigint type to `0n`.
