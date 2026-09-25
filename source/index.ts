@@ -202,7 +202,7 @@ const getObjectType = (value: unknown): ObjectTypeName | undefined => {
 	return undefined;
 };
 
-function detect(value: unknown): TypeName {
+export function detect(value: unknown): TypeName {
 	if (value === null) {
 		return 'null';
 	}

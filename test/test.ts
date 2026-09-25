@@ -14,6 +14,7 @@ import ZenObservable from 'zen-observable';
 import is, {
 	assert as isAssert,
 	assertPropertyKey,
+	detect,
 	type AssertionTypeDescription,
 	type NaN as NaNType,
 	type Predicate,
@@ -523,6 +524,11 @@ for (const type of keysOf(types)) {
 		}
 	});
 }
+
+test('detect is also exported as a named export', () => {
+	assert.strictEqual(detect, is.detect);
+	assert.strictEqual(detect('🦄'), 'string');
+});
 
 test('is.positiveNumber', () => {
 	assert.ok(is.positiveNumber(6));
