@@ -178,11 +178,21 @@ const assertionTypeDescriptions = [
 
 export type AssertionTypeDescription = typeof assertionTypeDescriptions[number];
 
+// The tag is trusted on purpose. Do not add handling for objects that fake or rename their `Symbol.toStringTag`.
 const getObjectType = (value: unknown): ObjectTypeName | undefined => {
 	const objectTypeName = Object.prototype.toString.call(value).slice(8, -1);
 
 	if (/HTML\w+Element/v.test(objectTypeName) && isHtmlElement(value)) {
 		return 'HTMLElement';
+	}
+
+	// These built-in subclasses have their own tag.
+	if (objectTypeName === 'File') {
+		return 'Blob';
+	}
+
+	if (objectTypeName === 'DOMException') {
+		return 'Error';
 	}
 
 	if (isObjectTypeName(objectTypeName)) {

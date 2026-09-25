@@ -332,7 +332,7 @@ const assertNotObjectDoesNotExistCheck = (value: Record<string, unknown> | strin
 };
 
 const assertNotBlobDoesNotExistCheck = (value: Blob | File | string) => {
-	// @ts-expect-error -- `File` extends `Blob` in TypeScript but does not match the exact runtime `Blob` check.
+	// @ts-expect-error -- Structural object types such as `Blob` can be assignable in TypeScript without matching the runtime brand check.
 	isAssert.not.blob(value); // eslint-disable-line @typescript-eslint/no-unsafe-call
 	const _: Blob | File | string = value;
 };

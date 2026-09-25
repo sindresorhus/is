@@ -203,6 +203,8 @@ const objectTypes = {
 	blob: {
 		fixtures: [
 			new window.Blob(),
+			new File([], 'unicorn.txt'),
+			new window.File([], 'unicorn.txt'),
 		],
 		typename: 'Blob',
 	},
@@ -232,6 +234,8 @@ const objectTypes = {
 		fixtures: [
 			new Error('🦄'),
 			new ErrorSubclassFixture(),
+			new DOMException('🦄'),
+			new window.DOMException('🦄'),
 		],
 		typename: 'Error',
 	},
