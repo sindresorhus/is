@@ -1014,6 +1014,7 @@ test('is.directInstanceOf', () => {
 
 	assert.strictEqual(is.directInstanceOf(undefined, Error), false);
 	assert.strictEqual(is.directInstanceOf(null, Error), false);
+	assert.strictEqual(is.directInstanceOf(5, Number), false);
 });
 
 test('is.urlInstance', () => {
@@ -1401,6 +1402,11 @@ test('is.class', () => {
 		Foo,
 		class Bar extends Foo {},
 		minifiedClass(),
+		class extends Foo {
+			static override toString() {
+				return '🦄';
+			}
+		},
 	];
 
 	for (const classDeclaration of classDeclarations) {
@@ -1670,6 +1676,19 @@ test('is.inRange', () => {
 	});
 });
 
+test('the type guards do not throw for JSON data with the name of a method they call', () => {
+	for (const json of ['{"constructor": {"isBuffer": true}}', '{"@@observable": true}']) {
+		const value: unknown = JSON.parse(json);
+		assert.strictEqual(is.buffer(value), false);
+		assert.strictEqual(is.observable(value), false);
+		assert.strictEqual(is(value), 'Object');
+	}
+});
+
+test('is.nodeStream rejects an object that only has a `pipe` method', () => {
+	assert.strictEqual(is.nodeStream({pipe() {}}), false);
+});
+
 test('is.htmlElement supplemental', () => {
 	assert.strictEqual(is.htmlElement({nodeType: 1, nodeName: 'div'}), false);
 	assert.throws(() => {
@@ -1704,6 +1723,8 @@ test('is.htmlElement supplemental', () => {
 			isAssert.htmlElement(element);
 		});
 	}
+
+	assert.strictEqual(is.htmlElement(document.createElementNS('http://www.w3.org/2000/svg', 'svg')), false);
 });
 
 test('is.evenInteger', () => {

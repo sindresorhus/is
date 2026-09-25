@@ -289,6 +289,11 @@ function isBoxedPrimitiveObject(value: unknown): boolean {
 		|| hasBoxedPrimitiveBrand(value, Number.prototype.valueOf);
 }
 
+// Boundaries for the guards, to keep them simple:
+// - They are for ordinary values, not hostile ones. A getter or `Proxy` trap that throws may make a guard throw, but plain data, like parsed JSON, must not.
+// - Duck-typed guards, like `is.generator` and `is.observable`, only check enough to identify the type, not every member of it.
+// - Only handle an edge case if it happens with real-world values, like a `File` or an SVG element.
+// - Sparse arrays are unsupported. Keep using `.every()` in `is.array` and `is.arrayOf` even though it skips empty slots.
 const is = Object.assign(
 	detect,
 	{
@@ -550,11 +555,11 @@ Note: [Prefer using `Uint8Array` instead of `Buffer`.](https://sindresorhus.com/
 */
 export function isBuffer(value: unknown): value is NodeBuffer {
 	// eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-	return (value as any)?.constructor?.isBuffer?.(value) ?? false;
+	return isFunction((value as any)?.constructor?.isBuffer) && (value as any).constructor.isBuffer(value);
 }
 
 export function isClass<T = unknown>(value: unknown): value is Class<T> {
-	return isFunction(value) && /^class(?:\s+|\{)/v.test(value.toString());
+	return isFunction(value) && /^class(?:\s+|\{)/v.test(Function.prototype.toString.call(value));
 }
 
 export function isDataView(value: unknown): value is DataView {
@@ -565,8 +570,10 @@ export function isDate(value: unknown): value is Date {
 	return getObjectType(value) === 'Date';
 }
 
-export function isDirectInstanceOf<T>(instance: unknown, class_: Class<T>): instance is T {
-	if (instance === undefined || instance === null) {
+// Keep subclasses in the false branch, since only direct instances pass this check.
+// eslint-disable-next-line @typescript-eslint/no-restricted-types -- Primitive values are assignable to their wrapper types, but cannot be instances.
+export function isDirectInstanceOf<T>(instance: unknown, class_: Class<T>): instance is T & object & {readonly __directInstanceBrand: true} {
+	if (!isObject(instance)) {
 		return false;
 	}
 
@@ -664,6 +671,7 @@ export function isGeneratorFunction(value: unknown): value is GeneratorFunction 
 }
 
 const NODE_TYPE_ELEMENT = 1; // eslint-disable-line @typescript-eslint/naming-convention
+const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml'; // eslint-disable-line @typescript-eslint/naming-convention
 
 const DOM_PROPERTIES_TO_CHECK: Array<(keyof HTMLElement)> = [ // eslint-disable-line @typescript-eslint/naming-convention
 	'innerHTML',
@@ -677,6 +685,7 @@ export function isHtmlElement(value: unknown): value is HTMLElement {
 	return isObject(value)
 		&& (value as HTMLElement).nodeType === NODE_TYPE_ELEMENT
 		&& isString((value as HTMLElement).nodeName)
+		&& (value as HTMLElement).namespaceURI === HTML_NAMESPACE
 		&& !isPlainObject(value)
 		&& DOM_PROPERTIES_TO_CHECK.every(property => property in value);
 }
@@ -747,7 +756,7 @@ export function isNegativeNumber(value: unknown): boolean {
 }
 
 export function isNodeStream(value: unknown): value is NodeStream {
-	return isObject(value) && isFunction((value as NodeStream).pipe) && !isObservable(value);
+	return isObject(value) && isFunction((value as NodeStream).pipe) && isFunction((value as NodeStream).on) && !isObservable(value);
 }
 
 export function isNonEmptyArray<T = unknown, Item = unknown>(value: T | Item[]): value is [Item, ...Item[]] {
@@ -822,7 +831,7 @@ export function isObservable(value: unknown): value is ObservableLike {
 	}
 
 	// eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-	if (value === (value as any)['@@observable']?.()) {
+	if (isFunction((value as any)['@@observable']) && value === (value as any)['@@observable']()) {
 		return true;
 	}
 

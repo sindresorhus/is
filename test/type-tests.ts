@@ -146,6 +146,20 @@ const negativeNumberCheck = (value: number) => {
 	}
 };
 
+const directInstanceOfCheck = (value: number | string) => {
+	if (!is.directInstanceOf(value, Number)) {
+		expectTypeOf(value).toEqualTypeOf<number | string>();
+	}
+};
+
+const directInstanceOfSubclassCheck = (value: Error | string) => {
+	if (is.directInstanceOf(value, Error)) {
+		expectTypeOf(value).toExtend<Error>();
+	} else {
+		expectTypeOf(value).toEqualTypeOf<Error | string>();
+	}
+};
+
 const validLengthCheck = (value: number) => {
 	if (is.validLength(value)) {
 		const _: ValidLength = value;
@@ -364,6 +378,8 @@ negativeIntegerCheck(-1);
 nonNegativeIntegerCheck(0);
 infiniteCheck(Number.POSITIVE_INFINITY);
 integerCheck(1);
+directInstanceOfCheck(5);
+directInstanceOfSubclassCheck(new TypeError('🦄'));
 safeIntegerCheck(1);
 evenIntegerCheck(2);
 oddIntegerCheck(1);
