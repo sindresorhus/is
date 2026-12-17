@@ -269,6 +269,11 @@ const arrayWithGenericGuardCheck = (value: unknown) => {
 	}
 };
 
+const nestedArrayAssertionCheck = (value: unknown) => {
+	isAssert.array(value, isAssert.array<number>);
+	expectTypeOf(value).toEqualTypeOf<number[][]>();
+};
+
 const asyncGeneratorFunctionCheck = (value: unknown) => {
 	if (is.asyncGeneratorFunction(value)) {
 		expectTypeOf(value()).toEqualTypeOf<AsyncGenerator>();
@@ -548,6 +553,7 @@ integerMixedUnionCheck(1);
 positiveNumberMixedUnionCheck(1);
 chainedNumericGuardCheck(1);
 arrayWithGenericGuardCheck([1]);
+nestedArrayAssertionCheck([[1]]);
 asyncGeneratorFunctionCheck(undefined);
 asyncGeneratorFunctionUnionCheck(async function * () {
 	yield 1;

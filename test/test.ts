@@ -13,6 +13,7 @@ import {expectTypeOf} from 'expect-type';
 import ZenObservable from 'zen-observable';
 import is, {
 	assert as isAssert,
+	assertArray,
 	assertPropertyKey,
 	detect,
 	type AssertionTypeDescription,
@@ -853,6 +854,20 @@ test('is.array supplemental', () => {
 	assert.throws(() => {
 		isAssert.array([1, '2'], isAssert.number, 'Expected numbers');
 	}, /Expected numbers/v);
+});
+
+test('assert.array with a nested `assert.array` and a message', () => {
+	assert.doesNotThrow(() => {
+		isAssert.array([[1], []], isAssert.array, 'Expected arrays');
+	});
+
+	assert.throws(() => {
+		isAssert.array([[1], 2], isAssert.array, 'Expected arrays');
+	}, {name: 'TypeError', message: 'Expected arrays'});
+
+	assert.throws(() => {
+		assertArray([1], assertArray, 'Expected arrays');
+	}, {name: 'TypeError', message: 'Expected arrays'});
 });
 
 test('assertions that take an assertion need an assertion function', () => {

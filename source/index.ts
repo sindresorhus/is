@@ -1084,7 +1084,7 @@ type Assert = {
 	boolean: (value: unknown, message?: string) => asserts value is boolean;
 	symbol: (value: unknown, message?: string) => asserts value is symbol;
 	numericString: (value: unknown, message?: string) => asserts value is `${number}`;
-	array: <T = unknown>(value: unknown, assertion?: (element: unknown) => asserts element is T, message?: string) => asserts value is T[];
+	array: typeof assertArray;
 	buffer: (value: unknown, message?: string) => asserts value is NodeBuffer;
 	blob: (value: unknown, message?: string) => asserts value is Blob;
 	// eslint-disable-next-line @typescript-eslint/no-restricted-types
@@ -1466,12 +1466,15 @@ export function assertOptional<T>(value: unknown, assertion: (value: unknown, me
 	}
 }
 
-export function assertArray<T = unknown>(value: unknown, assertion?: (element: unknown, message?: string) => asserts element is T, message?: string): asserts value is T[] {
+export function assertArray<T = unknown>(value: unknown, message?: string): asserts value is T[];
+export function assertArray<T = unknown>(value: unknown, assertion?: (element: unknown, message?: string) => asserts element is T, message?: string): asserts value is T[];
+export function assertArray<T>(value: unknown, assertion?: string | ((element: unknown, message?: string) => asserts element is T), message?: string): asserts value is T[] {
 	if (!isArray(value)) {
-		throw new TypeError(message ?? typeErrorMessage('Array', value));
+		// A nested `assert.array` is called with the message in the place of its assertion.
+		throw new TypeError((isString(assertion) ? assertion : message) ?? typeErrorMessage('Array', value));
 	}
 
-	if (assertion) {
+	if (isFunction(assertion)) {
 		for (const element of value) {
 			// @ts-expect-error: "Assertions require every name in the call target to be declared with an explicit type annotation."
 			assertion(element, message);
