@@ -191,6 +191,7 @@ const integerMixedUnionCheck = (value: string | number) => {
 	if (is.integer(value)) {
 		const _: number = value;
 	} else {
+		// @ts-expect-error -- A number that the guard rejects also ends up here.
 		const _: string = value;
 	}
 };
@@ -199,6 +200,7 @@ const positiveNumberMixedUnionCheck = (value: string | number) => {
 	if (is.positiveNumber(value)) {
 		const _: number = value;
 	} else {
+		// @ts-expect-error -- A number that the guard rejects also ends up here.
 		const _: string = value;
 	}
 };

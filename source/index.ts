@@ -37,14 +37,7 @@ type ExtractFromGlobalConstructors<Name extends string> =
 
 type NodeBuffer = ExtractFromGlobalConstructors<'Buffer'>;
 
-type NumericGuardResult<Input, Branded extends number> =
-	(
-		unknown extends Input
-			? Branded
-			: Input extends number
-				? Branded & Input
-				: number
-	) & Input;
+type NumericGuardResult<Input, Branded extends number> = Branded & Input;
 
 const typedArrayTypeNames = [
 	'Int8Array',
@@ -648,7 +641,7 @@ export function isError(value: unknown): value is Error {
 	return getObjectType(value) === 'Error';
 }
 
-// For numeric guards, preserve branded narrowing for `unknown`, keep the false branch usable for plain `number`, and still narrow mixed unions to `number`.
+// For numeric guards, preserve branded narrowing for `unknown`, and keep `number` in the false branch, as a number that the guard rejects ends up there.
 export function isEvenInteger<Input>(value: Input): value is NumericGuardResult<Input, EvenInteger>;
 export function isEvenInteger(value: unknown): boolean {
 	return isAbsoluteModule2(0)(value);
