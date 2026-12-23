@@ -27,7 +27,6 @@ import type {
 	WeakRef,
 	Whitespace,
 } from './types.ts';
-import {keysOf} from './utilities.ts';
 
 // From type-fest.
 type ExtractFromGlobalConstructors<Name extends string> =
@@ -59,7 +58,8 @@ function isTypedArrayName(name: unknown): name is TypedArrayTypeName {
 	return typedArrayTypeNames.includes(name as TypedArrayTypeName);
 }
 
-const objectTypeNames = [
+// Wrap the spread so bundlers can drop both arrays when only unrelated guards are imported.
+const objectTypeNames = /* @__PURE__ */ (() => [
 	'Function',
 	'Generator',
 	'AsyncGenerator',
@@ -89,7 +89,7 @@ const objectTypeNames = [
 	'HTMLElement',
 	'NaN',
 	...typedArrayTypeNames,
-] as const;
+] as const)();
 
 type ObjectTypeName = typeof objectTypeNames[number];
 
@@ -165,11 +165,9 @@ const assertionTypeDescriptions = [
 	'valid Date',
 	'valid length',
 	'whitespace string',
-	...objectTypeNames,
-	...primitiveTypeNames,
 ] as const;
 
-export type AssertionTypeDescription = typeof assertionTypeDescriptions[number];
+export type AssertionTypeDescription = typeof assertionTypeDescriptions[number] | TypeName;
 
 // The tag is trusted on purpose. Do not add handling for objects that fake or rename their `Symbol.toStringTag`.
 const getObjectType = (value: unknown): ObjectTypeName | undefined => {
@@ -195,7 +193,7 @@ const getObjectType = (value: unknown): ObjectTypeName | undefined => {
 	return undefined;
 };
 
-export function detect(value: unknown): TypeName {
+function detect(value: unknown): TypeName {
 	if (value === null) {
 		return 'null';
 	}
@@ -287,7 +285,7 @@ function isBoxedPrimitiveObject(value: unknown): boolean {
 // - Duck-typed guards, like `is.generator` and `is.observable`, only check enough to identify the type, not every member of it.
 // - Only handle an edge case if it happens with real-world values, like a `File` or an SVG element.
 // - Sparse arrays are unsupported. Keep using `.every()` in `is.array` and `is.arrayOf` even though it skips empty slots.
-const is = Object.assign(
+const is = /* @__PURE__ */ Object.assign(
 	detect,
 	{
 		all: isAll,
@@ -1025,11 +1023,11 @@ function predicateOnArray(method: ArrayMethod, predicate: Predicate, values: unk
 }
 
 function typeErrorMessage(description: AssertionTypeDescription, value: unknown): string {
-	return `Expected value which is \`${description}\`, received value of type \`${is(value)}\`.`;
+	return `Expected value which is \`${description}\`, received value of type \`${detect(value)}\`.`;
 }
 
 function typeErrorMessageNot(description: AssertionTypeDescription, value: unknown): string {
-	return `Expected value which is not \`${description}\`, received value of type \`${is(value)}\`.`;
+	return `Expected value which is not \`${description}\`, received value of type \`${detect(value)}\`.`;
 }
 
 type NotAssertionResult<Value, Forbidden, UnknownResult> = Exclude<Value, Forbidden> & ([unknown] extends [Value] ? UnknownResult : unknown);
@@ -1044,12 +1042,12 @@ function unique<T>(values: T[]): T[] {
 	return Array.from(new Set(values));
 }
 
-const andFormatter = new Intl.ListFormat('en', {style: 'long', type: 'conjunction'});
-const orFormatter = new Intl.ListFormat('en', {style: 'long', type: 'disjunction'});
+const andFormatter = /* @__PURE__ */ new Intl.ListFormat('en', {style: 'long', type: 'conjunction'});
+const orFormatter = /* @__PURE__ */ new Intl.ListFormat('en', {style: 'long', type: 'disjunction'});
 
 function typeErrorMessageMultipleValues(expectedType: AssertionTypeDescription | AssertionTypeDescription[], values: unknown[]): string {
 	const uniqueExpectedTypes = unique((isArray(expectedType) ? expectedType : [expectedType]).map(value => `\`${value}\``));
-	const uniqueValueTypes = unique(values.map(value => `\`${is(value)}\``));
+	const uniqueValueTypes = unique(values.map(value => `\`${detect(value)}\``));
 	return `Expected values which are ${orFormatter.format(uniqueExpectedTypes)}. Received values of type${uniqueValueTypes.length > 1 ? 's' : ''} ${andFormatter.format(uniqueValueTypes)}.`;
 }
 
@@ -1193,6 +1191,7 @@ type NotAssert = {
 };
 
 // Negative assertions are limited to types where the assertion rejects every TypeScript value assignable to the forbidden type. Structural object types such as `Map`, `Set`, `Date`, and `Array` are excluded because TypeScript accepts shape-compatible mocks while the runtime checks use object brands, so `Exclude` would narrow values that can pass the negative assertion.
+/* @__NO_SIDE_EFFECTS__ */
 function createAssertNot<Forbidden, UnknownResult = unknown>(predicate: Predicate, description: AssertionTypeDescription): NotAssertion<Forbidden, UnknownResult> {
 	return <Value>(value: Value, message?: string): asserts value is NotAssertionResult<Value, Forbidden, UnknownResult> => {
 		if (predicate(value)) {
@@ -1423,10 +1422,9 @@ const methodTypeMap = {
 } as const;
 
 type IsMethodName = keyof typeof methodTypeMap;
-const isMethodNames: IsMethodName[] = keysOf(methodTypeMap);
 
 function isIsMethodName(value: unknown): value is IsMethodName {
-	return isMethodNames.includes(value as IsMethodName);
+	return typeof value === 'string' && Object.hasOwn(methodTypeMap, value);
 }
 
 export function assertAll(predicate: Predicate | readonly Predicate[], ...values: unknown[]): void | never {
@@ -2040,6 +2038,9 @@ export function assertWhitespaceString(value: unknown, message?: string): assert
 	}
 }
 
+// Export the result of Object.assign so bundlers keep the methods when only detect is imported.
+const namedDetect: typeof detect = is;
+export {namedDetect as detect};
 export default is;
 
 export type {
