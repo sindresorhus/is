@@ -1,4 +1,5 @@
-/* eslint-disable @typescript-eslint/no-empty-function, @stylistic/curly-newline, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-floating-promises */
+/* eslint-disable @typescript-eslint/no-empty-function, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-floating-promises -- Test fixtures include empty functions, untyped values, and promises. */
+/* eslint-disable node-test/no-conditional-assertion -- Each loop checks a fixed set of fixtures. */
 import {Buffer} from 'node:buffer';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -9,7 +10,7 @@ import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {Subject, Observable} from 'rxjs';
 import {temporaryFile} from 'tempy';
-import {expectTypeOf} from 'expect-type';
+import {expectTypeOf} from 'nz';
 import ZenObservable from 'zen-observable';
 import is, {
 	assert as isAssert,
@@ -23,6 +24,7 @@ import is, {
 	type TypedArray,
 	type TypeName,
 	type UrlString,
+	type Whitespace,
 } from '../source/index.ts';
 import {keysOf} from '../source/utilities.ts';
 
@@ -63,7 +65,7 @@ const reusableFixtures = {
 			yield 4;
 		},
 	],
-	infinite: [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY],
+	infinite: [Infinity, -Infinity],
 	integer: [0, -0, 6],
 	nativePromise: [Promise.resolve(), PromiseSubclassFixture.resolve()],
 	number: [1.4],
@@ -138,8 +140,8 @@ const primitiveTypes = {
 	},
 	nan: {
 		fixtures: [
-			NaN, // eslint-disable-line unicorn/prefer-number-properties
-			Number.NaN,
+			NaN,
+			Number.NaN, // eslint-disable-line unicorn/prefer-global-number-constants -- Test both forms.
 		],
 		typename: 'NaN',
 		typeDescription: 'NaN',
@@ -494,17 +496,15 @@ for (const type of keysOf(types)) {
 
 		for (const fixture of fixtures) {
 			assert.ok(testIs(fixture), `Value: ${inspect(fixture)}`);
-			assert.doesNotThrow(() => {
-				testAssert(fixture);
-			});
+			testAssert(fixture);
 
 			if (typename !== undefined) {
 				assert.strictEqual(is(fixture), typename);
 			}
 		}
 
-		for (const key of keysOf(types).filter(key => key !== type)) {
-			if (subClasses.has(type) && subClasses.get(type)?.includes(key)) {
+		for (const key of keysOf(types)) {
+			if (key === type || subClasses.get(type)?.includes(key)) {
 				continue;
 			}
 
@@ -512,7 +512,7 @@ for (const type of keysOf(types)) {
 				const fixture: unknown = types[key].fixtures[i];
 
 				if (fixtures.includes(fixture)) {
-					continue;
+					continue; // eslint-disable-line unicorn/no-break-in-nested-loop -- Skip fixtures shared by both types.
 				}
 
 				assert.strictEqual(testIs(fixture), false, `${key}.fixture[${i}]: ${inspect(fixture)} should not be ${type}`);
@@ -534,67 +534,59 @@ test('detect is also exported as a named export', () => {
 test('is.positiveNumber', () => {
 	assert.ok(is.positiveNumber(6));
 	assert.ok(is.positiveNumber(1.4));
-	assert.ok(is.positiveNumber(Number.POSITIVE_INFINITY));
+	assert.ok(is.positiveNumber(Infinity));
 
-	assert.doesNotThrow(() => {
-		isAssert.positiveNumber(6);
-	});
-	assert.doesNotThrow(() => {
-		isAssert.positiveNumber(1.4);
-	});
-	assert.doesNotThrow(() => {
-		isAssert.positiveNumber(Number.POSITIVE_INFINITY);
-	});
+	isAssert.positiveNumber(6);
+	isAssert.positiveNumber(1.4);
+	isAssert.positiveNumber(Infinity);
 
 	assert.strictEqual(is.positiveNumber(0), false);
 	assert.strictEqual(is.positiveNumber(-0), false);
 	assert.strictEqual(is.positiveNumber(-6), false);
 	assert.strictEqual(is.positiveNumber(-1.4), false);
-	assert.strictEqual(is.positiveNumber(Number.NEGATIVE_INFINITY), false);
-	assert.strictEqual(is.positiveNumber(Number.NaN), false);
+	assert.strictEqual(is.positiveNumber(-Infinity), false);
+	assert.strictEqual(is.positiveNumber(NaN), false);
 
 	assert.throws(() => {
 		isAssert.positiveNumber(0);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.positiveNumber(-0);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.positiveNumber(-6);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.positiveNumber(-1.4);
-	});
+	}, TypeError);
 	assert.throws(() => {
-		isAssert.positiveNumber(Number.NEGATIVE_INFINITY);
-	});
+		isAssert.positiveNumber(-Infinity);
+	}, TypeError);
 });
 
 test('is.nan', () => {
-	assert.ok(is.nan(Number.NaN));
-	assert.ok(is.nan(NaN)); // eslint-disable-line unicorn/prefer-number-properties
+	assert.ok(is.nan(Number.NaN)); // eslint-disable-line unicorn/prefer-global-number-constants -- Test both forms.
+	assert.ok(is.nan(NaN));
 
-	assert.doesNotThrow(() => {
-		isAssert.nan(Number.NaN);
-	});
+	isAssert.nan(NaN);
 
 	assert.strictEqual(is.nan(0), false);
 	assert.strictEqual(is.nan(-0), false);
 	assert.strictEqual(is.nan(1), false);
-	assert.strictEqual(is.nan(Number.POSITIVE_INFINITY), false);
-	assert.strictEqual(is.nan(Number.NEGATIVE_INFINITY), false);
+	assert.strictEqual(is.nan(Infinity), false);
+	assert.strictEqual(is.nan(-Infinity), false);
 	assert.strictEqual(is.nan('NaN'), false);
 	assert.strictEqual(is.nan(undefined), false);
 
 	assert.throws(() => {
 		isAssert.nan(0);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.nan(1);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.nan('NaN');
-	});
+	}, TypeError);
 });
 
 test('is.finiteNumber', () => {
@@ -603,92 +595,78 @@ test('is.finiteNumber', () => {
 	assert.ok(is.finiteNumber(0));
 	assert.ok(is.finiteNumber(1.4));
 
-	assert.doesNotThrow(() => {
-		isAssert.finiteNumber(6);
-	});
-	assert.doesNotThrow(() => {
-		isAssert.finiteNumber(0);
-	});
+	isAssert.finiteNumber(6);
+	isAssert.finiteNumber(0);
 
-	assert.strictEqual(is.finiteNumber(Number.POSITIVE_INFINITY), false);
-	assert.strictEqual(is.finiteNumber(Number.NEGATIVE_INFINITY), false);
-	assert.strictEqual(is.finiteNumber(Number.NaN), false);
+	assert.strictEqual(is.finiteNumber(Infinity), false);
+	assert.strictEqual(is.finiteNumber(-Infinity), false);
+	assert.strictEqual(is.finiteNumber(NaN), false);
 
 	assert.throws(() => {
-		isAssert.finiteNumber(Number.POSITIVE_INFINITY);
-	});
+		isAssert.finiteNumber(Infinity);
+	}, TypeError);
 	assert.throws(() => {
-		isAssert.finiteNumber(Number.NEGATIVE_INFINITY);
-	});
+		isAssert.finiteNumber(-Infinity);
+	}, TypeError);
 	assert.throws(() => {
-		isAssert.finiteNumber(Number.NaN);
-	});
+		isAssert.finiteNumber(NaN);
+	}, TypeError);
 });
 
 test('is.negativeNumber', () => {
 	assert.ok(is.negativeNumber(-6));
 	assert.ok(is.negativeNumber(-1.4));
-	assert.ok(is.negativeNumber(Number.NEGATIVE_INFINITY));
+	assert.ok(is.negativeNumber(-Infinity));
 
-	assert.doesNotThrow(() => {
-		isAssert.negativeNumber(-6);
-	});
-	assert.doesNotThrow(() => {
-		isAssert.negativeNumber(-1.4);
-	});
-	assert.doesNotThrow(() => {
-		isAssert.negativeNumber(Number.NEGATIVE_INFINITY);
-	});
+	isAssert.negativeNumber(-6);
+	isAssert.negativeNumber(-1.4);
+	isAssert.negativeNumber(-Infinity);
 
 	assert.strictEqual(is.negativeNumber(0), false);
 	assert.strictEqual(is.negativeNumber(-0), false);
 	assert.strictEqual(is.negativeNumber(6), false);
 	assert.strictEqual(is.negativeNumber(1.4), false);
-	assert.strictEqual(is.negativeNumber(Number.POSITIVE_INFINITY), false);
-	assert.strictEqual(is.negativeNumber(Number.NaN), false);
+	assert.strictEqual(is.negativeNumber(Infinity), false);
+	assert.strictEqual(is.negativeNumber(NaN), false);
 
 	assert.throws(() => {
 		isAssert.negativeNumber(0);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.negativeNumber(-0);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.negativeNumber(6);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.negativeNumber(1.4);
-	});
+	}, TypeError);
 	assert.throws(() => {
-		isAssert.negativeNumber(Number.POSITIVE_INFINITY);
-	});
+		isAssert.negativeNumber(Infinity);
+	}, TypeError);
 });
 
 test('is.nonNegativeNumber', () => {
 	assert.ok(is.nonNegativeNumber(0));
 	assert.ok(is.nonNegativeNumber(6));
 	assert.ok(is.nonNegativeNumber(1.4));
-	assert.ok(is.nonNegativeNumber(Number.POSITIVE_INFINITY));
+	assert.ok(is.nonNegativeNumber(Infinity));
 
-	assert.doesNotThrow(() => {
-		isAssert.nonNegativeNumber(0);
-	});
-	assert.doesNotThrow(() => {
-		isAssert.nonNegativeNumber(6);
-	});
+	isAssert.nonNegativeNumber(0);
+	isAssert.nonNegativeNumber(6);
 
 	assert.ok(is.nonNegativeNumber(-0)); // -0 >= 0 is true in JavaScript
 	assert.strictEqual(is.nonNegativeNumber(-6), false);
 	assert.strictEqual(is.nonNegativeNumber(-1.4), false);
-	assert.strictEqual(is.nonNegativeNumber(Number.NEGATIVE_INFINITY), false);
-	assert.strictEqual(is.nonNegativeNumber(Number.NaN), false);
+	assert.strictEqual(is.nonNegativeNumber(-Infinity), false);
+	assert.strictEqual(is.nonNegativeNumber(NaN), false);
 
 	assert.throws(() => {
 		isAssert.nonNegativeNumber(-6);
-	});
+	}, TypeError);
 	assert.throws(() => {
-		isAssert.nonNegativeNumber(Number.NEGATIVE_INFINITY);
-	});
+		isAssert.nonNegativeNumber(-Infinity);
+	}, TypeError);
 });
 
 test('is.positiveInteger', () => {
@@ -696,28 +674,24 @@ test('is.positiveInteger', () => {
 	assert.ok(is.positiveInteger(6));
 	assert.ok(is.positiveInteger(100));
 
-	assert.doesNotThrow(() => {
-		isAssert.positiveInteger(1);
-	});
-	assert.doesNotThrow(() => {
-		isAssert.positiveInteger(6);
-	});
+	isAssert.positiveInteger(1);
+	isAssert.positiveInteger(6);
 
 	assert.strictEqual(is.positiveInteger(0), false);
 	assert.strictEqual(is.positiveInteger(-1), false);
 	assert.strictEqual(is.positiveInteger(1.5), false);
-	assert.strictEqual(is.positiveInteger(Number.POSITIVE_INFINITY), false);
-	assert.strictEqual(is.positiveInteger(Number.NaN), false);
+	assert.strictEqual(is.positiveInteger(Infinity), false);
+	assert.strictEqual(is.positiveInteger(NaN), false);
 
 	assert.throws(() => {
 		isAssert.positiveInteger(0);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.positiveInteger(-1);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.positiveInteger(1.5);
-	});
+	}, TypeError);
 });
 
 test('is.negativeInteger', () => {
@@ -725,32 +699,28 @@ test('is.negativeInteger', () => {
 	assert.ok(is.negativeInteger(-6));
 	assert.ok(is.negativeInteger(-100));
 
-	assert.doesNotThrow(() => {
-		isAssert.negativeInteger(-1);
-	});
-	assert.doesNotThrow(() => {
-		isAssert.negativeInteger(-6);
-	});
+	isAssert.negativeInteger(-1);
+	isAssert.negativeInteger(-6);
 
 	assert.strictEqual(is.negativeInteger(0), false);
 	assert.strictEqual(is.negativeInteger(-0), false); // -0 < 0 is false in JavaScript
 	assert.strictEqual(is.negativeInteger(1), false);
 	assert.strictEqual(is.negativeInteger(-1.5), false);
-	assert.strictEqual(is.negativeInteger(Number.NEGATIVE_INFINITY), false);
-	assert.strictEqual(is.negativeInteger(Number.NaN), false);
+	assert.strictEqual(is.negativeInteger(-Infinity), false);
+	assert.strictEqual(is.negativeInteger(NaN), false);
 
 	assert.throws(() => {
 		isAssert.negativeInteger(0);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.negativeInteger(1);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.negativeInteger(-1.5);
-	});
+	}, TypeError);
 	assert.throws(() => {
-		isAssert.negativeInteger(Number.NEGATIVE_INFINITY);
-	});
+		isAssert.negativeInteger(-Infinity);
+	}, TypeError);
 });
 
 test('is.nonNegativeInteger', () => {
@@ -758,55 +728,47 @@ test('is.nonNegativeInteger', () => {
 	assert.ok(is.nonNegativeInteger(1));
 	assert.ok(is.nonNegativeInteger(100));
 
-	assert.doesNotThrow(() => {
-		isAssert.nonNegativeInteger(0);
-	});
-	assert.doesNotThrow(() => {
-		isAssert.nonNegativeInteger(1);
-	});
+	isAssert.nonNegativeInteger(0);
+	isAssert.nonNegativeInteger(1);
 
 	assert.ok(is.nonNegativeInteger(-0)); // -0 >= 0 is true in JavaScript
 
 	assert.strictEqual(is.nonNegativeInteger(-1), false);
 	assert.strictEqual(is.nonNegativeInteger(1.5), false);
-	assert.strictEqual(is.nonNegativeInteger(Number.POSITIVE_INFINITY), false);
-	assert.strictEqual(is.nonNegativeInteger(Number.NaN), false);
+	assert.strictEqual(is.nonNegativeInteger(Infinity), false);
+	assert.strictEqual(is.nonNegativeInteger(NaN), false);
 
 	assert.throws(() => {
 		isAssert.nonNegativeInteger(-1);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.nonNegativeInteger(1.5);
-	});
+	}, TypeError);
 	assert.throws(() => {
-		isAssert.nonNegativeInteger(Number.POSITIVE_INFINITY);
-	});
+		isAssert.nonNegativeInteger(Infinity);
+	}, TypeError);
 });
 
 test('is.infinite', () => {
-	assert.ok(is.infinite(Number.POSITIVE_INFINITY));
-	assert.ok(is.infinite(Number.NEGATIVE_INFINITY));
+	assert.ok(is.infinite(Infinity));
+	assert.ok(is.infinite(-Infinity));
 
-	assert.doesNotThrow(() => {
-		isAssert.infinite(Number.POSITIVE_INFINITY);
-	});
-	assert.doesNotThrow(() => {
-		isAssert.infinite(Number.NEGATIVE_INFINITY);
-	});
+	isAssert.infinite(Infinity);
+	isAssert.infinite(-Infinity);
 
 	assert.strictEqual(is.infinite(0), false);
 	assert.strictEqual(is.infinite(1), false);
 	assert.strictEqual(is.infinite(-1), false);
-	assert.strictEqual(is.infinite(Number.NaN), false);
+	assert.strictEqual(is.infinite(NaN), false);
 	assert.strictEqual(is.infinite(Number.MAX_VALUE), false);
 	assert.strictEqual(is.infinite('Infinity'), false);
 
 	assert.throws(() => {
 		isAssert.infinite(0);
-	});
+	}, TypeError);
 	assert.throws(() => {
-		isAssert.infinite(Number.NaN);
-	});
+		isAssert.infinite(NaN);
+	}, TypeError);
 });
 
 test('is.numericString supplemental', () => {
@@ -820,36 +782,34 @@ test('is.numericString supplemental', () => {
 	assert.strictEqual(is.numericString('\t3'), false);
 	assert.throws(() => {
 		isAssert.numericString('');
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.numericString(1);
-	});
+	}, TypeError);
 });
 
 test('is.array supplemental', () => {
 	assert.ok(is.array([1, 2, 3], is.number));
 	assert.strictEqual(is.array([1, '2', 3], is.number), false);
 
-	assert.doesNotThrow(() => {
-		isAssert.array([1, 2], isAssert.number);
-	});
+	isAssert.array([1, 2], isAssert.number);
 
 	assert.throws(() => {
 		isAssert.array([1, '2'], isAssert.number);
-	});
+	}, TypeError);
 
-	assert.doesNotThrow(() => {
+	{
 		const x: unknown[] = [1, 2, 3];
 		isAssert.array(x, isAssert.number);
 		x[0]?.toFixed(0);
-	});
+	}
 
-	assert.doesNotThrow(() => {
+	{
 		const x: unknown[] = [1, 2, 3];
 		if (is.array<number>(x, is.number)) {
 			x[0]?.toFixed(0);
 		}
-	});
+	}
 
 	assert.throws(() => {
 		isAssert.array([1, '2'], isAssert.number, 'Expected numbers');
@@ -857,9 +817,7 @@ test('is.array supplemental', () => {
 });
 
 test('assert.array with a nested `assert.array` and a message', () => {
-	assert.doesNotThrow(() => {
-		isAssert.array([[1], []], isAssert.array, 'Expected arrays');
-	});
+	isAssert.array([[1], []], isAssert.array, 'Expected arrays');
 
 	assert.throws(() => {
 		isAssert.array([[1], 2], isAssert.array, 'Expected arrays');
@@ -872,13 +830,9 @@ test('assert.array with a nested `assert.array` and a message', () => {
 
 test('assertions that take an assertion need an assertion function', () => {
 	// A type guard returns a boolean instead of throwing, so passing one does nothing. Documented in the readme.
-	assert.doesNotThrow(() => {
-		isAssert.array([1, '🦄'], is.number); // eslint-disable-line @typescript-eslint/strict-void-return
-	});
+	isAssert.array([1, '🦄'], is.number); // eslint-disable-line @typescript-eslint/strict-void-return
 
-	assert.doesNotThrow(() => {
-		isAssert.optional('🦄', is.number); // eslint-disable-line @typescript-eslint/strict-void-return
-	});
+	isAssert.optional('🦄', is.number); // eslint-disable-line @typescript-eslint/strict-void-return
 
 	assert.throws(() => {
 		isAssert.array([1, '🦄'], isAssert.number);
@@ -926,8 +880,8 @@ test('is.oneOf', () => {
 	assert.strictEqual(isNever('anything'), false);
 
 	// Array.includes uses SameValueZero, so NaN matches NaN (unlike ===)
-	const isNanValue = is.oneOf([Number.NaN] as const);
-	assert.ok(isNanValue(Number.NaN));
+	const isNanValue = is.oneOf([NaN] as const);
+	assert.ok(isNanValue(NaN));
 });
 
 test('is.boundFunction supplemental', () => {
@@ -935,27 +889,22 @@ test('is.boundFunction supplemental', () => {
 
 	assert.throws(() => {
 		isAssert.boundFunction(function () {}); // eslint-disable-line prefer-arrow-callback
-	});
+	}, TypeError);
 });
 
 test('is.asyncFunction supplemental', () => {
 	const fixture = async () => {};
-	if (is.asyncFunction(fixture)) {
-		assert.ok(is.function(fixture().then));
-
-		assert.doesNotThrow(() => {
-			isAssert.function(fixture().then);
-		});
-	}
+	assert.ok(is.asyncFunction(fixture));
+	assert.ok(is.function(fixture().then));
+	isAssert.function(fixture().then);
 });
 
 test('is.asyncGenerator supplemental', () => {
 	const fixture = (async function * () {
 		yield 4;
 	})();
-	if (is.asyncGenerator(fixture)) {
-		assert.ok(is.function(fixture.next));
-	}
+	assert.ok(is.asyncGenerator(fixture));
+	assert.ok(is.function(fixture.next));
 });
 
 test('is.asyncGeneratorFunction supplemental', () => {
@@ -963,9 +912,8 @@ test('is.asyncGeneratorFunction supplemental', () => {
 		yield 4;
 	};
 
-	if (is.asyncGeneratorFunction(fixture)) {
-		assert.ok(is.function(fixture().next));
-	}
+	assert.ok(is.asyncGeneratorFunction(fixture));
+	assert.ok(is.function(fixture().next));
 });
 
 test('is.enumCase', () => {
@@ -982,23 +930,17 @@ test('is.enumCase', () => {
 	} as const;
 
 	assert.ok(is.enumCase('key1', NonNumericalEnum));
-	assert.doesNotThrow(() => {
-		isAssert.enumCase('key1', NonNumericalEnum);
-	});
+	isAssert.enumCase('key1', NonNumericalEnum);
 
 	assert.strictEqual(is.enumCase('invalid', NonNumericalEnum), false);
 	assert.throws(() => {
 		isAssert.enumCase('invalid', NonNumericalEnum);
-	});
+	}, TypeError);
 
 	assert.ok(is.enumCase('zero', NumericKeyStringEnum));
 	assert.ok(is.enumCase('padded', NumericKeyStringEnum));
-	assert.doesNotThrow(() => {
-		isAssert.enumCase('zero', NumericKeyStringEnum);
-	});
-	assert.doesNotThrow(() => {
-		isAssert.enumCase('padded', NumericKeyStringEnum);
-	});
+	isAssert.enumCase('zero', NumericKeyStringEnum);
+	isAssert.enumCase('padded', NumericKeyStringEnum);
 
 	// A numeric TypeScript enum has reverse mappings at runtime (`{Key1: 0, Key2: 1, 0: 'Key1', 1: 'Key2'}`), which must not count as enum cases.
 	const NumericalEnum = {
@@ -1012,12 +954,10 @@ test('is.enumCase', () => {
 	assert.ok(is.enumCase(1, NumericalEnum));
 	assert.strictEqual(is.enumCase('Key1', NumericalEnum), false);
 	assert.strictEqual(is.enumCase('Key2', NumericalEnum), false);
-	assert.doesNotThrow(() => {
-		isAssert.enumCase(0, NumericalEnum);
-	});
+	isAssert.enumCase(0, NumericalEnum);
 	assert.throws(() => {
 		isAssert.enumCase('Key1', NumericalEnum);
-	});
+	}, TypeError);
 
 	const HeterogeneousEnum = {
 		A: 1,
@@ -1036,21 +976,17 @@ test('is.directInstanceOf', () => {
 
 	assert.ok(is.directInstanceOf(error, Error));
 	assert.ok(is.directInstanceOf(errorSubclass, ErrorSubclassFixture));
-	assert.doesNotThrow(() => {
-		isAssert.directInstanceOf(error, Error);
-	});
-	assert.doesNotThrow(() => {
-		isAssert.directInstanceOf(errorSubclass, ErrorSubclassFixture);
-	});
+	isAssert.directInstanceOf(error, Error);
+	isAssert.directInstanceOf(errorSubclass, ErrorSubclassFixture);
 
 	assert.strictEqual(is.directInstanceOf(error, ErrorSubclassFixture), false);
 	assert.strictEqual(is.directInstanceOf(errorSubclass, Error), false);
 	assert.throws(() => {
 		isAssert.directInstanceOf(error, ErrorSubclassFixture);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.directInstanceOf(errorSubclass, Error);
-	});
+	}, TypeError);
 
 	assert.strictEqual(is.directInstanceOf(undefined, Error), false);
 	assert.strictEqual(is.directInstanceOf(null, Error), false);
@@ -1064,18 +1000,16 @@ test('is.urlInstance', () => {
 	assert.strictEqual(is.urlInstance(undefined), false);
 	assert.strictEqual(is.urlInstance(null), false);
 
-	assert.doesNotThrow(() => {
-		isAssert.urlInstance(url);
-	});
+	isAssert.urlInstance(url);
 	assert.throws(() => {
 		isAssert.urlInstance({});
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.urlInstance(undefined);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.urlInstance(null);
-	});
+	}, TypeError);
 });
 
 test('is.urlString', () => {
@@ -1086,56 +1020,54 @@ test('is.urlString', () => {
 	assert.strictEqual(is.urlString(undefined), false);
 	assert.strictEqual(is.urlString(null), false);
 
-	assert.doesNotThrow(() => {
-		isAssert.urlString(url);
-	});
+	isAssert.urlString(url);
 	assert.throws(() => {
 		isAssert.urlString(new URL(url));
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.urlString({});
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.urlString(undefined);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.urlString(null);
-	});
+	}, TypeError);
 });
 
 // Type test for urlString narrowing fix (issue #212)
 // This test demonstrates that the fix allows proper type narrowing in both branches
-(() => {
+{
 	const value: unknown = 'test';
 
 	if (is.urlString(value)) {
 		// ✅ In true branch: value is narrowed to UrlString
-		expectTypeOf(value).toEqualTypeOf<UrlString>();
-		expectTypeOf(value).toExtend<string>();
+		expectTypeOf(value).toBe<UrlString>();
+		expectTypeOf(value).toBeAssignableTo<string>();
 	} else {
 		// ✅ In false branch: value remains unknown (not incorrectly narrowed)
-		expectTypeOf(value).toEqualTypeOf<unknown>();
+		expectTypeOf(value).toBe<unknown>();
 
 		// ✅ Manual narrowing to string still works
 		if (typeof value === 'string') {
-			expectTypeOf(value).toEqualTypeOf<string>();
+			expectTypeOf(value).toBe<string>();
 		}
 	}
-})();
+}
 
 // Type test for is.nan branded-type narrowing
-(() => {
-	const value: unknown = Number.NaN;
+{
+	const value: unknown = NaN;
 
 	if (is.nan(value)) {
 		// ✅ In true branch: value is narrowed to the branded NaN type
-		expectTypeOf(value).toEqualTypeOf<NaNType>();
-		expectTypeOf(value).toExtend<number>();
+		expectTypeOf(value).toBe<NaNType>();
+		expectTypeOf(value).toBeAssignableTo<number>();
 	} else {
 		// ✅ In false branch: value remains unknown (not incorrectly narrowed)
-		expectTypeOf(value).toEqualTypeOf<unknown>();
+		expectTypeOf(value).toBe<unknown>();
 	}
-})();
+}
 
 test('is.truthy', () => {
 	assert.ok(is.truthy('unicorn'));
@@ -1146,33 +1078,19 @@ test('is.truthy', () => {
 	assert.ok(is.truthy(1));
 	assert.ok(is.truthy(1n));
 
-	assert.doesNotThrow(() => {
-		isAssert.truthy('unicorn');
-	});
+	isAssert.truthy('unicorn');
 
-	assert.doesNotThrow(() => {
-		isAssert.truthy('🦄');
-	});
+	isAssert.truthy('🦄');
 
-	assert.doesNotThrow(() => {
-		isAssert.truthy(new Set());
-	});
+	isAssert.truthy(new Set());
 
-	assert.doesNotThrow(() => {
-		isAssert.truthy(Symbol('🦄'));
-	});
+	isAssert.truthy(Symbol('🦄'));
 
-	assert.doesNotThrow(() => {
-		isAssert.truthy(true);
-	});
+	isAssert.truthy(true);
 
-	assert.doesNotThrow(() => {
-		isAssert.truthy(1);
-	});
+	isAssert.truthy(1);
 
-	assert.doesNotThrow(() => {
-		isAssert.truthy(1n);
-	});
+	isAssert.truthy(1n);
 
 	// Checks that `isAssert.truthy` narrow downs boolean type to `true`.
 	{
@@ -1229,36 +1147,22 @@ test('is.falsy', () => {
 	assert.ok(is.falsy(''));
 	assert.ok(is.falsy(null));
 	assert.ok(is.falsy(undefined));
-	assert.ok(is.falsy(Number.NaN));
+	assert.ok(is.falsy(NaN));
 	assert.ok(is.falsy(0n));
 
-	assert.doesNotThrow(() => {
-		isAssert.falsy(false);
-	});
+	isAssert.falsy(false);
 
-	assert.doesNotThrow(() => {
-		isAssert.falsy(0);
-	});
+	isAssert.falsy(0);
 
-	assert.doesNotThrow(() => {
-		isAssert.falsy('');
-	});
+	isAssert.falsy('');
 
-	assert.doesNotThrow(() => {
-		isAssert.falsy(null);
-	});
+	isAssert.falsy(null);
 
-	assert.doesNotThrow(() => {
-		isAssert.falsy(undefined);
-	});
+	isAssert.falsy(undefined);
 
-	assert.doesNotThrow(() => {
-		isAssert.falsy(Number.NaN);
-	});
+	isAssert.falsy(NaN);
 
-	assert.doesNotThrow(() => {
-		isAssert.falsy(0n);
-	});
+	isAssert.falsy(0n);
 
 	// Checks that `isAssert.falsy` narrow downs boolean type to `false`.
 	{
@@ -1269,9 +1173,9 @@ test('is.falsy', () => {
 	}
 
 	// Checks that `isAssert.falsy` narrows a number to `0` or `NaN`.
-	for (const value of [0, -0, Number.NaN]) {
+	for (const value of [0, -0, NaN]) {
 		isAssert.falsy(value);
-		expectTypeOf(value).toEqualTypeOf<0 | NaNType>();
+		expectTypeOf(value).toBe<0 | NaNType>();
 	}
 
 	// Checks that `isAssert.falsy` narrow downs bigint type to `0n`.
@@ -1316,8 +1220,8 @@ test('is.primitive', () => {
 		null,
 		'🦄',
 		6,
-		Number.POSITIVE_INFINITY,
-		Number.NEGATIVE_INFINITY,
+		Infinity,
+		-Infinity,
 		true,
 		false,
 		Symbol('🦄'),
@@ -1326,9 +1230,7 @@ test('is.primitive', () => {
 
 	for (const element of primitives) {
 		assert.ok(is.primitive(element));
-		assert.doesNotThrow(() => {
-			isAssert.primitive(element);
-		});
+		isAssert.primitive(element);
 	}
 });
 
@@ -1336,7 +1238,7 @@ test('is.integer supplemental', () => {
 	assert.strictEqual(is.integer(1.4), false);
 	assert.throws(() => {
 		isAssert.integer(1.4);
-	});
+	}, TypeError);
 });
 
 test('is.safeInteger supplemental', () => {
@@ -1344,10 +1246,10 @@ test('is.safeInteger supplemental', () => {
 	assert.strictEqual(is.safeInteger(-(2 ** 53)), false);
 	assert.throws(() => {
 		isAssert.safeInteger(2 ** 53);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.safeInteger(-(2 ** 53));
-	});
+	}, TypeError);
 });
 
 test('is.iterable', () => {
@@ -1357,37 +1259,31 @@ test('is.iterable', () => {
 	assert.strictEqual(is.iterable(null), false);
 	assert.strictEqual(is.iterable(undefined), false);
 	assert.strictEqual(is.iterable(0), false);
-	assert.strictEqual(is.iterable(Number.NaN), false);
-	assert.strictEqual(is.iterable(Number.POSITIVE_INFINITY), false);
+	assert.strictEqual(is.iterable(NaN), false);
+	assert.strictEqual(is.iterable(Infinity), false);
 	assert.strictEqual(is.iterable({}), false);
 
-	assert.doesNotThrow(() => {
-		isAssert.iterable('');
-	});
-	assert.doesNotThrow(() => {
-		isAssert.iterable([]);
-	});
-	assert.doesNotThrow(() => {
-		isAssert.iterable(new Map());
-	});
+	isAssert.iterable('');
+	isAssert.iterable([]);
+	isAssert.iterable(new Map());
 	assert.throws(() => {
 		isAssert.iterable(null);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.iterable(undefined);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.iterable(0);
-	});
+	}, TypeError);
 	assert.throws(() => {
-		isAssert.iterable(Number.NaN);
-	});
+		isAssert.iterable(NaN);
+	}, TypeError);
 	assert.throws(() => {
-		isAssert.iterable(Number.POSITIVE_INFINITY);
-	});
+		isAssert.iterable(Infinity);
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.iterable({});
-	});
+	}, TypeError);
 });
 
 test('is.asyncIterable', () => {
@@ -1398,34 +1294,32 @@ test('is.asyncIterable', () => {
 	assert.strictEqual(is.asyncIterable(null), false);
 	assert.strictEqual(is.asyncIterable(undefined), false);
 	assert.strictEqual(is.asyncIterable(0), false);
-	assert.strictEqual(is.asyncIterable(Number.NaN), false);
-	assert.strictEqual(is.asyncIterable(Number.POSITIVE_INFINITY), false);
+	assert.strictEqual(is.asyncIterable(NaN), false);
+	assert.strictEqual(is.asyncIterable(Infinity), false);
 	assert.strictEqual(is.asyncIterable({}), false);
 
-	assert.doesNotThrow(() => {
-		isAssert.asyncIterable({
-			[Symbol.asyncIterator]() {},
-		});
+	isAssert.asyncIterable({
+		[Symbol.asyncIterator]() {},
 	});
 
 	assert.throws(() => {
 		isAssert.asyncIterable(null);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.asyncIterable(undefined);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.asyncIterable(0);
-	});
+	}, TypeError);
 	assert.throws(() => {
-		isAssert.asyncIterable(Number.NaN);
-	});
+		isAssert.asyncIterable(NaN);
+	}, TypeError);
 	assert.throws(() => {
-		isAssert.asyncIterable(Number.POSITIVE_INFINITY);
-	});
+		isAssert.asyncIterable(Infinity);
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.asyncIterable({});
-	});
+	}, TypeError);
 });
 
 test('is.class', () => {
@@ -1448,9 +1342,7 @@ test('is.class', () => {
 	for (const classDeclaration of classDeclarations) {
 		assert.ok(is.class(classDeclaration));
 
-		assert.doesNotThrow(() => {
-			isAssert.class(classDeclaration);
-		});
+		isAssert.class(classDeclaration);
 	}
 });
 
@@ -1472,9 +1364,7 @@ test('is.typedArray', () => {
 	for (const item of typedArrays) {
 		assert.ok(is.typedArray(item));
 
-		assert.doesNotThrow(() => {
-			isAssert.typedArray(item);
-		});
+		isAssert.typedArray(item);
 	}
 
 	assert.strictEqual(is.typedArray(new ArrayBuffer(1)), false);
@@ -1483,18 +1373,19 @@ test('is.typedArray', () => {
 
 	assert.throws(() => {
 		isAssert.typedArray(new ArrayBuffer(1));
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.typedArray([]);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.typedArray({});
-	});
+	}, TypeError);
 });
 
 test('is.arrayLike', () => {
 	(function () {
 		assert.ok(is.arrayLike(arguments)); // eslint-disable-line prefer-rest-params
+		isAssert.arrayLike(arguments); // eslint-disable-line prefer-rest-params
 	})();
 
 	assert.ok(is.arrayLike([]));
@@ -1504,28 +1395,18 @@ test('is.arrayLike', () => {
 	assert.strictEqual(is.arrayLike(() => {}), false);
 	assert.strictEqual(is.arrayLike(new Map()), false);
 
-	(function () {
-		assert.doesNotThrow(function () {
-			isAssert.arrayLike(arguments); // eslint-disable-line prefer-rest-params
-		});
-	})();
-
-	assert.doesNotThrow(() => {
-		isAssert.arrayLike([]);
-	});
-	assert.doesNotThrow(() => {
-		isAssert.arrayLike('unicorn');
-	});
+	isAssert.arrayLike([]);
+	isAssert.arrayLike('unicorn');
 
 	assert.throws(() => {
 		isAssert.arrayLike({});
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.arrayLike(() => {});
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.arrayLike(new Map());
-	});
+	}, TypeError);
 });
 
 test('is.tupleLike', () => {
@@ -1541,28 +1422,24 @@ test('is.tupleLike', () => {
 	assert.strictEqual(is.tupleLike(() => {}, [is.function]), false);
 	assert.strictEqual(is.tupleLike(new Map(), [is.map]), false);
 
-	(function () {
-		assert.throws(function () {
-			isAssert.tupleLike(arguments, []); // eslint-disable-line prefer-rest-params
-		});
-	})();
+	assert.throws(function () {
+		isAssert.tupleLike(arguments, []); // eslint-disable-line prefer-rest-params
+	}, TypeError);
 
-	assert.doesNotThrow(() => {
-		isAssert.tupleLike([], []);
-	});
+	isAssert.tupleLike([], []);
 	assert.throws(() => {
 		isAssert.tupleLike('unicorn', [is.string]);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		isAssert.tupleLike({}, [is.object]);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.tupleLike(() => {}, [is.function]);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.tupleLike(new Map(), [is.map]);
-	});
+	}, TypeError);
 
 	{
 		const tuple = [[false, 'unicorn'], 'string', true];
@@ -1570,7 +1447,7 @@ test('is.tupleLike', () => {
 		if (is.tupleLike(tuple, [is.array, is.string, is.boolean])) {
 			if (is.tupleLike(tuple[0], [is.boolean, is.string])) { // eslint-disable-line unicorn/no-lonely-if
 				const value = tuple[0][1];
-				expectTypeOf(value).toEqualTypeOf<string>();
+				expectTypeOf(value).toBe<string>();
 			}
 		}
 	}
@@ -1580,7 +1457,7 @@ test('is.tupleLike', () => {
 
 		if (is.tupleLike(tuple, [is.nonEmptyObject, is.string, is.boolean, is.null])) {
 			const value = tuple[0];
-			expectTypeOf(value).toEqualTypeOf<Record<string | number | symbol, unknown>>();
+			expectTypeOf(value).toBe<Record<string | number | symbol, unknown>>();
 		}
 	}
 
@@ -1593,12 +1470,12 @@ test('is.tupleLike', () => {
 			const booleanValue = tuple[2];
 			const nullValue = tuple[3];
 			const undefinedValue = tuple[4];
-			expectTypeOf(numericValue).toEqualTypeOf<number>();
-			expectTypeOf(stringValue).toEqualTypeOf<string>();
-			expectTypeOf(booleanValue).toEqualTypeOf<boolean>();
+			expectTypeOf(numericValue).toBe<number>();
+			expectTypeOf(stringValue).toBe<string>();
+			expectTypeOf(booleanValue).toBe<boolean>();
 			// eslint-disable-next-line @typescript-eslint/no-restricted-types
-			expectTypeOf(nullValue).toEqualTypeOf<null>();
-			expectTypeOf(undefinedValue).toEqualTypeOf<undefined>();
+			expectTypeOf(nullValue).toBe<null>();
+			expectTypeOf(undefinedValue).toBe<undefined>();
 		}
 	}
 });
@@ -1624,24 +1501,24 @@ test('is.inRange', () => {
 	assert.throws(() => {
 		// @ts-expect-error invalid argument
 		is.inRange(0, []);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		// @ts-expect-error invalid argument
 		is.inRange(0, [5]);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		// @ts-expect-error invalid argument
 		is.inRange(0, [1, 2, 3]);
-	});
-
-	assert.throws(() => {
-		is.inRange(5, [Number.NaN, 10]);
 	}, TypeError);
 
 	assert.throws(() => {
-		is.inRange(5, [0, Number.NaN]);
+		is.inRange(5, [NaN, 10]);
+	}, TypeError);
+
+	assert.throws(() => {
+		is.inRange(5, [0, NaN]);
 	}, TypeError);
 
 	assert.throws(() => {
@@ -1654,72 +1531,52 @@ test('is.inRange', () => {
 	// @ts-expect-error invalid argument
 	assert.strictEqual(is.inRange('3', [0, 10]), false);
 
-	assert.doesNotThrow(() => {
-		isAssert.inRange(x, [0, 5]);
-	});
+	isAssert.inRange(x, [0, 5]);
 
-	assert.doesNotThrow(() => {
-		isAssert.inRange(x, [5, 0]);
-	});
+	isAssert.inRange(x, [5, 0]);
 
-	assert.doesNotThrow(() => {
-		isAssert.inRange(x, [-5, 5]);
-	});
+	isAssert.inRange(x, [-5, 5]);
 
-	assert.doesNotThrow(() => {
-		isAssert.inRange(x, [5, -5]);
-	});
+	isAssert.inRange(x, [5, -5]);
 
 	assert.throws(() => {
 		isAssert.inRange(x, [4, 8]);
-	});
+	}, TypeError);
 
-	assert.doesNotThrow(() => {
-		isAssert.inRange(-7, [-5, -10]);
-	});
+	isAssert.inRange(-7, [-5, -10]);
 
-	assert.doesNotThrow(() => {
-		isAssert.inRange(-5, [-5, -10]);
-	});
+	isAssert.inRange(-5, [-5, -10]);
 
-	assert.doesNotThrow(() => {
-		isAssert.inRange(-10, [-5, -10]);
-	});
+	isAssert.inRange(-10, [-5, -10]);
 
-	assert.doesNotThrow(() => {
-		isAssert.inRange(x, 10);
-	});
+	isAssert.inRange(x, 10);
 
-	assert.doesNotThrow(() => {
-		isAssert.inRange(0, 0);
-	});
+	isAssert.inRange(0, 0);
 
-	assert.doesNotThrow(() => {
-		isAssert.inRange(-2, -3);
-	});
+	isAssert.inRange(-2, -3);
 
 	assert.throws(() => {
 		isAssert.inRange(x, 2);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		isAssert.inRange(-3, -2);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		// @ts-expect-error invalid argument
 		isAssert.inRange(0, []);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		// @ts-expect-error invalid argument
 		isAssert.inRange(0, [5]);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		// @ts-expect-error invalid argument
 		isAssert.inRange(0, [1, 2, 3]);
-	});
+	}, TypeError);
 });
 
 test('the type guards do not throw for JSON data with the name of a method they call', () => {
@@ -1739,7 +1596,7 @@ test('is.htmlElement supplemental', () => {
 	assert.strictEqual(is.htmlElement({nodeType: 1, nodeName: 'div'}), false);
 	assert.throws(() => {
 		isAssert.htmlElement({nodeType: 1, nodeName: 'div'});
-	});
+	}, TypeError);
 
 	const tagNames = [
 		'div',
@@ -1767,7 +1624,7 @@ test('is.htmlElement supplemental', () => {
 	for (const element of nonHtmlElements) {
 		assert.throws(() => {
 			isAssert.htmlElement(element);
-		});
+		}, TypeError);
 	}
 
 	assert.strictEqual(is.htmlElement(document.createElementNS('http://www.w3.org/2000/svg', 'svg')), false);
@@ -1776,32 +1633,28 @@ test('is.htmlElement supplemental', () => {
 test('is.evenInteger', () => {
 	for (const element of [-6, 2, 4]) {
 		assert.ok(is.evenInteger(element));
-		assert.doesNotThrow(() => {
-			isAssert.evenInteger(element);
-		});
+		isAssert.evenInteger(element);
 	}
 
 	for (const element of [-3, 1, 5]) {
 		assert.strictEqual(is.evenInteger(element), false);
 		assert.throws(() => {
 			isAssert.evenInteger(element);
-		});
+		}, TypeError);
 	}
 });
 
 test('is.oddInteger', () => {
 	for (const element of [-5, 7, 13]) {
 		assert.ok(is.oddInteger(element));
-		assert.doesNotThrow(() => {
-			isAssert.oddInteger(element);
-		});
+		isAssert.oddInteger(element);
 	}
 
 	for (const element of [-8, 8, 10]) {
 		assert.strictEqual(is.oddInteger(element), false);
 		assert.throws(() => {
 			isAssert.oddInteger(element);
-		});
+		}, TypeError);
 	}
 });
 
@@ -1810,15 +1663,13 @@ test('is.nonEmptyArray', () => {
 	assert.strictEqual(is.nonEmptyArray([]), false);
 	assert.strictEqual(is.nonEmptyArray(new Array()), false); // eslint-disable-line @typescript-eslint/no-array-constructor
 
-	assert.doesNotThrow(() => {
-		isAssert.nonEmptyArray([1, 2, 3]);
-	});
+	isAssert.nonEmptyArray([1, 2, 3]);
 	assert.throws(() => {
 		isAssert.nonEmptyArray([]);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.nonEmptyArray(new Array()); // eslint-disable-line @typescript-eslint/no-array-constructor
-	});
+	}, TypeError);
 
 	{
 		const strings = ['🦄', 'unicorn'] as string[] | undefined;
@@ -1885,7 +1736,7 @@ test('is.emptyString supplemental', () => {
 	assert.strictEqual(is.emptyString('🦄'), false);
 	assert.throws(() => {
 		isAssert.emptyString('🦄');
-	});
+	}, TypeError);
 });
 
 test('is.emptyStringOrWhitespace supplemental', () => {
@@ -1893,21 +1744,19 @@ test('is.emptyStringOrWhitespace supplemental', () => {
 	assert.strictEqual(is.emptyStringOrWhitespace('🦄'), false);
 	assert.strictEqual(is.emptyStringOrWhitespace('unicorn'), false);
 
-	assert.doesNotThrow(() => {
-		isAssert.emptyStringOrWhitespace('  ');
-	});
+	isAssert.emptyStringOrWhitespace('  ');
 	assert.throws(() => {
 		isAssert.emptyStringOrWhitespace('🦄');
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.emptyStringOrWhitespace('unicorn');
-	});
+	}, TypeError);
 
 	let value = 'test'; // eslint-disable-line prefer-const -- can't use `const` here because then it will be inferred as `never` in the `if` block
 	if (is.emptyStringOrWhitespace(value)) {
-		value.charAt(0); // Should be inferred as `'' | Whitespace` and not `never`
+		expectTypeOf(value).toBe<'' | Whitespace>(); // Should be inferred as `'' | Whitespace` and not `never`
 	} else {
-		value.charAt(0); // Should be inferred as `string` and not `never`
+		expectTypeOf(value).toBe<string>(); // Should be inferred as `string` and not `never`
 	}
 });
 
@@ -1918,34 +1767,30 @@ test('is.nonEmptyString', () => {
 
 	assert.throws(() => {
 		isAssert.nonEmptyString('');
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.nonEmptyString(String());
-	});
-	assert.doesNotThrow(() => {
-		isAssert.nonEmptyString('🦄');
-	});
+	}, TypeError);
+	isAssert.nonEmptyString('🦄');
 });
 
 test('is.nonEmptyStringAndNotWhitespace', () => {
 	assert.strictEqual(is.nonEmptyStringAndNotWhitespace(' '), false);
 	assert.ok(is.nonEmptyStringAndNotWhitespace('🦄'));
 
-	for (const value of [null, undefined, 5, Number.NaN, {}, []]) {
+	for (const value of [null, undefined, 5, NaN, {}, []]) {
 		assert.strictEqual(is.nonEmptyStringAndNotWhitespace(value), false);
 
 		assert.throws(() => {
 			isAssert.nonEmptyStringAndNotWhitespace(value);
-		});
+		}, TypeError);
 	}
 
 	assert.throws(() => {
 		isAssert.nonEmptyStringAndNotWhitespace('');
-	});
+	}, TypeError);
 
-	assert.doesNotThrow(() => {
-		isAssert.nonEmptyStringAndNotWhitespace('🦄');
-	});
+	isAssert.nonEmptyStringAndNotWhitespace('🦄');
 });
 
 test('is.emptyObject', () => {
@@ -1958,18 +1803,14 @@ test('is.emptyObject', () => {
 	assert.strictEqual(is.emptyObject([]), false);
 	assert.strictEqual(is.emptyObject(['unicorn']), false);
 
-	assert.doesNotThrow(() => {
-		isAssert.emptyObject({});
-	});
-	assert.doesNotThrow(() => {
-		isAssert.emptyObject(new Object()); // eslint-disable-line no-object-constructor
-	});
+	isAssert.emptyObject({});
+	isAssert.emptyObject(new Object()); // eslint-disable-line no-object-constructor
 	assert.throws(() => {
 		isAssert.emptyObject({unicorn: '🦄'});
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.emptyObject(function () {}); // eslint-disable-line prefer-arrow-callback
-	});
+	}, TypeError);
 });
 
 test('is.nonEmptyObject', () => {
@@ -1989,13 +1830,11 @@ test('is.nonEmptyObject', () => {
 
 	assert.throws(() => {
 		isAssert.nonEmptyObject({});
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.nonEmptyObject(new Object()); // eslint-disable-line no-object-constructor
-	});
-	assert.doesNotThrow(() => {
-		isAssert.nonEmptyObject({unicorn: '🦄'});
-	});
+	}, TypeError);
+	isAssert.nonEmptyObject({unicorn: '🦄'});
 });
 
 test('is.nonEmptySet', () => {
@@ -2003,13 +1842,11 @@ test('is.nonEmptySet', () => {
 	assert.strictEqual(is.nonEmptySet(temporarySet), false);
 	assert.throws(() => {
 		isAssert.nonEmptySet(temporarySet);
-	});
+	}, TypeError);
 
 	temporarySet.add(1);
 	assert.ok(is.nonEmptySet(temporarySet));
-	assert.doesNotThrow(() => {
-		isAssert.nonEmptySet(temporarySet);
-	});
+	isAssert.nonEmptySet(temporarySet);
 });
 
 test('is.nonEmptyMap', () => {
@@ -2017,13 +1854,11 @@ test('is.nonEmptyMap', () => {
 	assert.strictEqual(is.nonEmptyMap(temporaryMap), false);
 	assert.throws(() => {
 		isAssert.nonEmptyMap(temporaryMap);
-	});
+	}, TypeError);
 
 	temporaryMap.set('unicorn', '🦄');
 	assert.ok(is.nonEmptyMap(temporaryMap));
-	assert.doesNotThrow(() => {
-		isAssert.nonEmptyMap(temporaryMap);
-	});
+	isAssert.nonEmptyMap(temporaryMap);
 });
 
 test('is.propertyKey', () => {
@@ -2042,7 +1877,7 @@ test('is.propertyKey', () => {
 	// AssertPropertyKey should narrow to PropertyKey (string | number | symbol), not just number
 	const symbolValue: unknown = Symbol('test');
 	assertPropertyKey(symbolValue);
-	expectTypeOf(symbolValue).toEqualTypeOf<PropertyKey>();
+	expectTypeOf(symbolValue).toBe<PropertyKey>();
 });
 
 test('is.any', () => {
@@ -2056,47 +1891,43 @@ test('is.any', () => {
 
 	assert.throws(() => {
 		is.any(null as any, true);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		is.any([], 'value');
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		is.any(is.string);
-	});
+	}, TypeError);
 
-	assert.doesNotThrow(() => {
-		isAssert.any(is.string, {}, true, '🦄');
-	});
+	isAssert.any(is.string, {}, true, '🦄');
 
-	assert.doesNotThrow(() => {
-		isAssert.any(is.object, false, {}, 'unicorns');
-	});
+	isAssert.any(is.object, false, {}, 'unicorns');
 
 	assert.throws(() => {
 		isAssert.any([is.string, is.number]);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		isAssert.any(is.boolean, '🦄', [], 3);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		isAssert.any(is.integer, true, 'lol', {});
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		isAssert.any(null as any, true);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		isAssert.any([], 'value');
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		isAssert.any(is.string);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		isAssert.any(is.string, 1, 2, 3);
@@ -2123,7 +1954,7 @@ test('is.any', () => {
 	});
 
 	assert.throws(() => {
-		isAssert.any([is.string, is.number, is.boolean], null, undefined, Number.NaN);
+		isAssert.any([is.string, is.number, is.boolean], null, undefined, NaN);
 	}, {
 		// Handles more than 2 expected and received types:
 		// eslint-disable-next-line prefer-regex-literals
@@ -2151,55 +1982,49 @@ test('is.all', () => {
 
 	assert.throws(() => {
 		is.all(null as any, true);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		is.all([], 'value');
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		is.all(is.string);
-	});
+	}, TypeError);
 
-	assert.doesNotThrow(() => {
-		isAssert.all(is.object, {}, new Set(), new Map());
-	});
+	isAssert.all(is.object, {}, new Set(), new Map());
 
-	assert.doesNotThrow(() => {
-		isAssert.all(is.boolean, true, false);
-	});
+	isAssert.all(is.boolean, true, false);
 
 	assert.throws(() => {
 		isAssert.all([is.string, is.number]);
-	});
+	}, TypeError);
 
-	assert.doesNotThrow(() => {
-		isAssert.all([is.string, is.nonEmptyString], '🦄', 'unicorns');
-	});
+	isAssert.all([is.string, is.nonEmptyString], '🦄', 'unicorns');
 
 	assert.throws(() => {
 		isAssert.all(is.string, '🦄', []);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		isAssert.all([is.string, is.number], '🦄');
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		isAssert.all(is.set, new Map(), {});
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		isAssert.all(null as any, true);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		isAssert.all([], 'value');
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		isAssert.all(is.string);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		isAssert.all(is.string, 1, 2, 3);
@@ -2237,11 +2062,9 @@ test('is.any as predicate factory', () => {
 
 	// Type narrowing works correctly (compile-time check)
 	const value: unknown = 'test';
-	if (isStringOrNumber(value)) {
-		// TypeScript should narrow to string | number
-		const narrowed: string | number = value;
-		assert.ok(typeof narrowed === 'string' || typeof narrowed === 'number');
-	}
+	assert.ok(isStringOrNumber(value));
+	// TypeScript should narrow to string | number
+	expectTypeOf(value).toBe<string | number>();
 
 	// Works with is.optional
 	assert.ok(is.optional(undefined, is.any([is.string, is.number])));
@@ -2258,11 +2081,9 @@ test('is.any as predicate factory', () => {
 
 	// Type narrowing with is.optional (compile-time check)
 	const optionalValue: unknown = undefined;
-	if (is.optional(optionalValue, is.any([is.string, is.number]))) {
-		// TypeScript should narrow to string | number | undefined
-		const narrowed: string | number | undefined = optionalValue;
-		assert.ok(narrowed === undefined || typeof narrowed === 'string' || typeof narrowed === 'number');
-	}
+	assert.ok(is.optional(optionalValue, is.any([is.string, is.number])));
+	// TypeScript should narrow to string | number | undefined
+	expectTypeOf(optionalValue).toBe<string | number | undefined>();
 
 	// Works with more predicates
 	const isStringOrNumberOrBoolean = is.any([is.string, is.number, is.boolean]);
@@ -2273,7 +2094,7 @@ test('is.any as predicate factory', () => {
 
 	assert.throws(() => {
 		is.any([is.string, 123 as any]);
-	});
+	}, TypeError);
 });
 
 test('is.all as predicate factory', () => {
@@ -2286,11 +2107,10 @@ test('is.all as predicate factory', () => {
 
 	// Type narrowing works correctly
 	const value: unknown = ['test'];
-	if (isArrayAndNonEmpty(value)) {
-		// TypeScript should narrow to the intersection type
-		assert.ok(Array.isArray(value));
-		assert.ok(value.length > 0);
-	}
+	assert.ok(isArrayAndNonEmpty(value));
+	// TypeScript should narrow to the intersection type
+	assert.ok(Array.isArray(value));
+	assert.ok(value.length > 0);
 
 	// Works with is.optional
 	assert.ok(is.optional(undefined, is.all([is.object, is.plainObject])));
@@ -2299,7 +2119,7 @@ test('is.all as predicate factory', () => {
 
 	assert.throws(() => {
 		is.all([is.string, 123 as any]);
-	});
+	}, TypeError);
 });
 
 test('is.formData supplemental', () => {
@@ -2309,18 +2129,16 @@ test('is.formData supplemental', () => {
 	assert.strictEqual(is.formData(undefined), false);
 	assert.strictEqual(is.formData(null), false);
 
-	assert.doesNotThrow(() => {
-		isAssert.formData(data);
-	});
+	isAssert.formData(data);
 	assert.throws(() => {
 		isAssert.formData({});
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.formData(undefined);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.formData(null);
-	});
+	}, TypeError);
 });
 
 test('is.urlSearchParams', () => {
@@ -2330,29 +2148,25 @@ test('is.urlSearchParams', () => {
 	assert.strictEqual(is.urlSearchParams(undefined), false);
 	assert.strictEqual(is.urlSearchParams(null), false);
 
-	assert.doesNotThrow(() => {
-		isAssert.urlSearchParams(searchParameters);
-	});
+	isAssert.urlSearchParams(searchParameters);
 	assert.throws(() => {
 		isAssert.urlSearchParams({});
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.urlSearchParams(undefined);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.urlSearchParams(null);
-	});
+	}, TypeError);
 });
 
 test('is.validDate', () => {
 	assert.ok(is.validDate(new Date()));
 	assert.strictEqual(is.validDate(new Date('x')), false);
-	assert.doesNotThrow(() => {
-		isAssert.validDate(new Date());
-	});
+	isAssert.validDate(new Date());
 	assert.throws(() => {
 		isAssert.validDate(new Date('x'));
-	});
+	}, TypeError);
 });
 
 test('is.validLength', () => {
@@ -2360,74 +2174,52 @@ test('is.validLength', () => {
 	assert.ok(is.validLength(0));
 	assert.strictEqual(is.validLength(-1), false);
 	assert.strictEqual(is.validLength(0.1), false);
-	assert.doesNotThrow(() => {
-		isAssert.validLength(1);
-	});
+	isAssert.validLength(1);
 	assert.throws(() => {
 		isAssert.validLength(-1);
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.validLength(0.1);
-	});
+	}, TypeError);
 });
 
 test('is.whitespaceString', () => {
 	assert.ok(is.whitespaceString(' '));
-	assert.ok(is.whitespaceString('   '));
+	assert.ok(is.whitespaceString(' '.repeat(3)));
 	assert.ok(is.whitespaceString(' 　 '));
-	assert.ok(is.whitespaceString('\u3000'));
+	assert.ok(is.whitespaceString('\u{3000}'));
 	assert.ok(is.whitespaceString('　'));
 	assert.strictEqual(is.whitespaceString(''), false);
 	assert.strictEqual(is.whitespaceString('-'), false);
 	assert.strictEqual(is.whitespaceString(' hi '), false);
 
-	assert.doesNotThrow(() => {
-		isAssert.whitespaceString(' ');
-	});
+	isAssert.whitespaceString(' ');
 	assert.throws(() => {
 		isAssert.whitespaceString('');
-	});
+	}, TypeError);
 	assert.throws(() => {
 		isAssert.whitespaceString(' hi ');
-	});
+	}, TypeError);
 });
 
 test('assert', () => {
 	// Contrived test showing that TypeScript acknowledges the type assertion in `isAssert.number()`.
-	// Real-world usage includes asserting user input, but here we use a random number/string generator.
-
-	const getNumberOrStringRandomly = (): number | string => {
-		const random = Math.random();
-
-		if (random < 0.5) {
-			return 'sometimes this function returns text';
-		}
-
-		return random;
-	};
-
-	const canUseOnlyNumber = (badlyTypedArgument: any): number => {
+	// Real-world usage includes asserting user input. Check both number and string inputs.
+	const multiplyByThousand = (value: unknown): number => {
 		// Narrow the type to number, or throw an error at runtime for non-numbers.
-		isAssert.number(badlyTypedArgument);
+		isAssert.number(value);
 
 		// Both the type and runtime value is number.
-		return 1000 * badlyTypedArgument;
+		return 1000 * value;
 	};
 
-	const badlyTypedVariable: any = getNumberOrStringRandomly();
+	// The number input yields a numeric result.
+	assert.strictEqual(multiplyByThousand(2), 2000);
 
-	assert.ok(is.number(badlyTypedVariable) || is.string(badlyTypedVariable));
-
-	// Using try/catch for test purposes only.
-	try {
-		const result = canUseOnlyNumber(badlyTypedVariable);
-
-		// Got lucky, the input was a number yielding a good result.
-		assert.ok(is.number(result));
-	} catch {
-		// Assertion was tripped.
-		assert.ok(is.string(badlyTypedVariable));
-	}
+	// The string input trips the assertion.
+	assert.throws(() => {
+		multiplyByThousand('2');
+	}, TypeError);
 });
 
 test('custom assertion message', () => {
@@ -2557,7 +2349,7 @@ test('custom assertion message', () => {
 	});
 
 	assertThrowsTypeErrorWithMessage(() => {
-		isAssert.finiteNumber(Number.POSITIVE_INFINITY, message);
+		isAssert.finiteNumber(Infinity, message);
 	});
 
 	assertThrowsTypeErrorWithMessage(() => {
@@ -2824,21 +2616,13 @@ test('isAssert.not.undefined', () => {
 		message: 'Expected value which is not `undefined`, received value of type `undefined`.',
 	});
 
-	assert.doesNotThrow(() => {
-		isAssert.not.undefined(null);
-	});
+	isAssert.not.undefined(null);
 
-	assert.doesNotThrow(() => {
-		isAssert.not.undefined(false);
-	});
+	isAssert.not.undefined(false);
 
-	assert.doesNotThrow(() => {
-		isAssert.not.undefined(0);
-	});
+	isAssert.not.undefined(0);
 
-	assert.doesNotThrow(() => {
-		isAssert.not.undefined('');
-	});
+	isAssert.not.undefined('');
 });
 
 test('isAssert.not', () => {
@@ -2858,9 +2642,7 @@ test('isAssert.not', () => {
 			});
 		}
 
-		assert.doesNotThrow(() => {
-			testAssert(nonFixture);
-		});
+		testAssert(nonFixture);
 	}
 
 	assert.strictEqual('number' in isAssert.not, false);
@@ -2875,9 +2657,10 @@ test('isAssert.not', () => {
 });
 
 test('isAssert.not edge cases', () => {
-	assert.doesNotThrow(() => {
-		isAssert.not.null(undefined);
-	});
+	isAssert.not.null(undefined);
+	assert.throws(() => {
+		isAssert.not.null(null);
+	}, TypeError);
 });
 
 test('is.optional', () => {
@@ -2888,19 +2671,14 @@ test('is.optional', () => {
 });
 
 test('isAssert.optional', () => {
-	assert.doesNotThrow(() => {
-		isAssert.optional(undefined, isAssert.string);
-	});
-
-	assert.doesNotThrow(() => {
-		isAssert.optional('🦄', isAssert.string);
-	});
+	isAssert.optional(undefined, isAssert.string);
+	isAssert.optional('🦄', isAssert.string);
 
 	assert.throws(() => {
 		isAssert.optional(123, isAssert.string);
-	});
+	}, TypeError);
 
 	assert.throws(() => {
 		isAssert.optional(null, isAssert.string);
-	});
+	}, TypeError);
 });

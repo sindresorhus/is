@@ -51,7 +51,7 @@ Matches a value that is like an [Observable](https://github.com/tc39/proposal-ob
 */
 export type ObservableLike = {
 	subscribe(observer: (value: unknown) => void): void;
-	[Symbol.observable](): ObservableLike;
+	[Symbol.observable](): ObservableLike; // eslint-disable-line unicorn/no-nonstandard-builtin-properties -- Support the Symbol.observable proposal.
 };
 
 // eslint-disable-next-line @typescript-eslint/no-restricted-types

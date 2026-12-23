@@ -1,4 +1,4 @@
-import {expectTypeOf} from 'expect-type';
+import {expectTypeOf} from 'nz';
 import is, {
 	assert as isAssert,
 	assertNotNullOrUndefined,
@@ -37,7 +37,7 @@ type UnknownNotPrimitive<Forbidden extends Primitive> = Exclude<Primitive, Forbi
 const nanCheck = (value: number) => {
 	if (is.nan(value)) {
 		const _: NaNType = value;
-		expectTypeOf(value).toExtend<Falsy>();
+		expectTypeOf(value).toBeAssignableTo<Falsy>();
 	} else {
 		const _: number = value;
 	}
@@ -151,15 +151,15 @@ const negativeNumberCheck = (value: number) => {
 
 const directInstanceOfCheck = (value: number | string) => {
 	if (!is.directInstanceOf(value, Number)) {
-		expectTypeOf(value).toEqualTypeOf<number | string>();
+		expectTypeOf(value).toBe<number | string>();
 	}
 };
 
 const directInstanceOfSubclassCheck = (value: Error | string) => {
 	if (is.directInstanceOf(value, Error)) {
-		expectTypeOf(value).toExtend<Error>();
+		expectTypeOf(value).toBeAssignableTo<Error>();
 	} else {
-		expectTypeOf(value).toEqualTypeOf<Error | string>();
+		expectTypeOf(value).toBe<Error | string>();
 	}
 };
 
@@ -174,17 +174,21 @@ const validLengthCheck = (value: number) => {
 };
 
 const integerUnknownCheck = (value: unknown) => {
-	if (is.integer(value)) {
-		const _: Integer = value;
-		const __: FiniteNumber = value;
+	if (!is.integer(value)) {
+		return;
 	}
+
+	const _: Integer = value;
+	const __: FiniteNumber = value;
 };
 
 const positiveIntegerUnknownCheck = (value: unknown) => {
-	if (is.positiveInteger(value)) {
-		const _: PositiveInteger = value;
-		const __: NonNegativeInteger = value;
+	if (!is.positiveInteger(value)) {
+		return;
 	}
+
+	const _: PositiveInteger = value;
+	const __: NonNegativeInteger = value;
 };
 
 const integerMixedUnionCheck = (value: string | number) => {
@@ -206,41 +210,43 @@ const positiveNumberMixedUnionCheck = (value: string | number) => {
 };
 
 const chainedNumericGuardCheck = (value: number) => {
-	if (is.positiveNumber(value) && is.integer(value)) {
-		const _: PositiveNumber = value;
-		const __: Integer = value;
-		const ___: FiniteNumber = value;
+	if (!(is.positiveNumber(value) && is.integer(value))) {
+		return;
 	}
+
+	const _: PositiveNumber = value;
+	const __: Integer = value;
+	const ___: FiniteNumber = value;
 };
 
 // A guard that rejects a value of the very type it checks leaves nothing for the false branch, so it is `never`. The readme lists these guards, and these tests keep that list honest.
 const unknownIsRejectedByTruthy = (value: unknown) => {
 	if (!is.truthy(value)) {
-		expectTypeOf(value).toBeNever();
+		const _: never = value;
 	}
 };
 
 const numberIsRejectedByInRange = (value: number) => {
 	if (is.inRange(value, 10)) {
-		expectTypeOf(value).toEqualTypeOf<number>();
+		expectTypeOf(value).toBe<number>();
 	} else {
-		expectTypeOf(value).toBeNever();
+		const _: never = value;
 	}
 };
 
 const dateIsRejectedByValidDate = (value: Date) => {
 	if (is.validDate(value)) {
-		expectTypeOf(value).toEqualTypeOf<Date>();
+		expectTypeOf(value).toBe<Date>();
 	} else {
-		expectTypeOf(value).toBeNever();
+		const _: never = value;
 	}
 };
 
 const numberIsRejectedByPropertyKey = (value: number) => {
 	if (is.propertyKey(value)) {
-		expectTypeOf(value).toEqualTypeOf<number>();
+		expectTypeOf(value).toBe<number>();
 	} else {
-		expectTypeOf(value).toBeNever();
+		const _: never = value;
 	}
 };
 
@@ -259,26 +265,26 @@ const distinctNumericBrandsStayDistinct = (
 
 const arrayWithGenericGuardCheck = (value: unknown) => {
 	if (is.array(value, is.array<number>)) {
-		expectTypeOf(value).toEqualTypeOf<number[][]>();
+		expectTypeOf(value).toBe<number[][]>();
 	}
 
 	if (is.array(value, is.integer)) {
-		expectTypeOf(value[0]!).toEqualTypeOf<Integer>();
+		expectTypeOf(value[0]!).toBe<Integer>();
 	}
 
 	if (is.array<number>(value, (item): item is number => Number.isFinite(item) && item >= 0)) {
-		expectTypeOf(value).toEqualTypeOf<number[]>();
+		expectTypeOf(value).toBe<number[]>();
 	}
 };
 
 const nestedArrayAssertionCheck = (value: unknown) => {
 	isAssert.array(value, isAssert.array<number>);
-	expectTypeOf(value).toEqualTypeOf<number[][]>();
+	expectTypeOf(value).toBe<number[][]>();
 };
 
 const asyncGeneratorFunctionCheck = (value: unknown) => {
 	if (is.asyncGeneratorFunction(value)) {
-		expectTypeOf(value()).toEqualTypeOf<AsyncGenerator>();
+		expectTypeOf(value()).toBe<AsyncGenerator>();
 	}
 };
 
@@ -286,23 +292,23 @@ type GeneratorOrPromiseFactory = (() => AsyncGenerator<number>) | (() => Promise
 
 const asyncGeneratorFunctionUnionCheck = (value: GeneratorOrPromiseFactory) => {
 	if (is.asyncGeneratorFunction(value)) {
-		expectTypeOf(value()).toEqualTypeOf<AsyncGenerator<number>>();
+		expectTypeOf(value()).toBe<AsyncGenerator<number>>();
 	} else {
 		// A regular function can return an async generator.
-		expectTypeOf(value).toEqualTypeOf<GeneratorOrPromiseFactory>();
+		expectTypeOf(value).toBe<GeneratorOrPromiseFactory>();
 	}
 
 	isAssert.asyncGeneratorFunction(value);
-	expectTypeOf(value()).toEqualTypeOf<AsyncGenerator<number>>();
+	expectTypeOf(value()).toBe<AsyncGenerator<number>>();
 };
 
 const asyncGeneratorFunctionWithArgumentCheck = (value: ((input: string) => AsyncGenerator<number>) | ((input: number) => Promise<number>)) => {
 	if (is.asyncGeneratorFunction(value)) {
-		expectTypeOf(value('abc')).toEqualTypeOf<AsyncGenerator<number>>();
+		expectTypeOf(value('abc')).toBe<AsyncGenerator<number>>();
 	}
 
 	isAssert.asyncGeneratorFunction(value);
-	expectTypeOf(value('abc')).toEqualTypeOf<AsyncGenerator<number>>();
+	expectTypeOf(value('abc')).toBe<AsyncGenerator<number>>();
 };
 
 async function * generateStrings() {
@@ -311,46 +317,46 @@ async function * generateStrings() {
 
 const asyncGeneratorFunctionIterableCheck = (value: (() => AsyncIterable<string>) | (() => AsyncGenerator<number>)) => {
 	if (is.asyncGeneratorFunction(value)) {
-		expectTypeOf(value()).toEqualTypeOf<AsyncGenerator<string> | AsyncGenerator<number>>();
+		expectTypeOf(value()).toBe<AsyncGenerator<string> | AsyncGenerator<number>>();
 	}
 
 	isAssert.asyncGeneratorFunction(value);
-	expectTypeOf(value()).toEqualTypeOf<AsyncGenerator<string> | AsyncGenerator<number>>();
+	expectTypeOf(value()).toBe<AsyncGenerator<string> | AsyncGenerator<number>>();
 };
 
 const asyncGeneratorFunctionIteratorCheck = (value: () => AsyncIterator<string, void, number>) => {
 	if (is.asyncGeneratorFunction(value)) {
-		expectTypeOf(value()).toEqualTypeOf<AsyncGenerator<string, void, number>>();
+		expectTypeOf(value()).toBe<AsyncGenerator<string, void, number>>();
 	}
 
 	isAssert.asyncGeneratorFunction(value);
-	expectTypeOf(value()).toEqualTypeOf<AsyncGenerator<string, void, number>>();
+	expectTypeOf(value()).toBe<AsyncGenerator<string, void, number>>();
 };
 
 const asyncGeneratorFunctionBroadReturnCheck = (value: () => unknown, mixed: () => Promise<number> | AsyncGenerator<number, void, string>, callback: () => void) => {
 	if (is.asyncGeneratorFunction(value)) {
-		expectTypeOf(value()).toEqualTypeOf<AsyncGenerator>();
+		expectTypeOf(value()).toBe<AsyncGenerator>();
 	}
 
 	if (is.asyncGeneratorFunction(mixed)) {
-		expectTypeOf(mixed()).toEqualTypeOf<AsyncGenerator<number, void, string>>();
+		expectTypeOf(mixed()).toBe<AsyncGenerator<number, void, string>>();
 	}
 
 	if (is.asyncGeneratorFunction(callback)) {
-		expectTypeOf(callback()).toEqualTypeOf<AsyncGenerator>();
+		expectTypeOf(callback()).toBe<AsyncGenerator>();
 	}
 
 	isAssert.asyncGeneratorFunction(value);
-	expectTypeOf(value()).toEqualTypeOf<AsyncGenerator>();
+	expectTypeOf(value()).toBe<AsyncGenerator>();
 	isAssert.asyncGeneratorFunction(mixed);
-	expectTypeOf(mixed()).toEqualTypeOf<AsyncGenerator<number, void, string>>();
+	expectTypeOf(mixed()).toBe<AsyncGenerator<number, void, string>>();
 	isAssert.asyncGeneratorFunction(callback);
-	expectTypeOf(callback()).toEqualTypeOf<AsyncGenerator>();
+	expectTypeOf(callback()).toBe<AsyncGenerator>();
 };
 
 const whitespaceStringCheck = (value: unknown) => {
 	if (is.whitespaceString(value)) {
-		expectTypeOf(value).toEqualTypeOf<Whitespace>();
+		expectTypeOf(value).toBe<Whitespace>();
 	}
 };
 
@@ -361,33 +367,33 @@ const readonlyTupleCheck = (value: unknown) => {
 
 	const guards = [is.string, is.number] as const;
 	if (is.tupleLike(value, guards)) {
-		expectTypeOf(value).toEqualTypeOf<[string, number]>();
+		expectTypeOf(value).toBe<[string, number]>();
 	}
 
 	const frozenGuards = Object.freeze([is.string, is.number]);
 	if (is.tupleLike(value, frozenGuards)) {
-		expectTypeOf(value[0]).toEqualTypeOf<string | number | undefined>();
+		expectTypeOf(value[0]).toBe<string | number | undefined>();
 	}
 
 	isAssert.tupleLike(value, frozenGuards);
-	expectTypeOf(value).toEqualTypeOf<Array<string | number>>();
+	expectTypeOf(value).toBe<Array<string | number>>();
 };
 
 const tupleLengthMismatchCheck = (value: string[] | number) => {
 	const guards = Object.freeze([is.string]);
 	if (!is.tupleLike(value, guards)) {
-		expectTypeOf(value).toEqualTypeOf<string[] | number>();
+		expectTypeOf(value).toBe<string[] | number>();
 	}
 };
 
 const assertNotUndefinedCheck = (value: string | undefined) => {
 	isAssert.not.undefined(value);
-	expectTypeOf(value).toEqualTypeOf<string>();
+	expectTypeOf(value).toBe<string>();
 };
 
 const assertNotUndefinedUnknownCheck = (value: unknown) => {
 	isAssert.not.undefined(value);
-	expectTypeOf(value).toEqualTypeOf<UnknownNotPrimitive<undefined>>();
+	expectTypeOf(value).toBe<UnknownNotPrimitive<undefined>>();
 };
 
 const assertNotUndefinedGenericCheck = <T>(value: T) => {
@@ -400,27 +406,27 @@ type Null = typeof nullValue;
 
 const assertNotNullUnknownCheck = (value: unknown) => {
 	isAssert.not.null(value);
-	expectTypeOf(value).toEqualTypeOf<UnknownNotPrimitive<Null>>();
+	expectTypeOf(value).toBe<UnknownNotPrimitive<Null>>();
 };
 
 const assertNotNullOrUndefinedCheck = (value: string | Null | undefined) => {
 	isAssert.not.nullOrUndefined(value);
-	expectTypeOf(value).toEqualTypeOf<string>();
+	expectTypeOf(value).toBe<string>();
 };
 
 const assertNotNullOrUndefinedUnknownCheck = (value: unknown) => {
 	isAssert.not.nullOrUndefined(value);
-	expectTypeOf(value).toEqualTypeOf<UnknownNotPrimitive<Null | undefined>>();
+	expectTypeOf(value).toBe<UnknownNotPrimitive<Null | undefined>>();
 };
 
 const assertNotStringCheck = (value: string | number) => {
 	isAssert.not.string(value);
-	expectTypeOf(value).toEqualTypeOf<number>();
+	expectTypeOf(value).toBe<number>();
 };
 
 const assertNotStringUnknownCheck = (value: unknown) => {
 	isAssert.not.string(value);
-	expectTypeOf(value).toEqualTypeOf<UnknownNotPrimitive<string>>();
+	expectTypeOf(value).toBe<UnknownNotPrimitive<string>>();
 };
 
 const assertNotStringGenericCheck = <T>(value: T) => {
@@ -430,23 +436,23 @@ const assertNotStringGenericCheck = <T>(value: T) => {
 
 const assertNotBooleanUnknownCheck = (value: unknown) => {
 	isAssert.not.boolean(value);
-	expectTypeOf(value).toEqualTypeOf<UnknownNotPrimitive<boolean>>();
+	expectTypeOf(value).toBe<UnknownNotPrimitive<boolean>>();
 };
 
 const assertNotSymbolUnknownCheck = (value: unknown) => {
 	isAssert.not.symbol(value);
-	expectTypeOf(value).toEqualTypeOf<UnknownNotPrimitive<symbol>>();
+	expectTypeOf(value).toBe<UnknownNotPrimitive<symbol>>();
 };
 
 const assertNotBigintUnknownCheck = (value: unknown) => {
 	isAssert.not.bigint(value);
-	expectTypeOf(value).toEqualTypeOf<UnknownNotPrimitive<bigint>>();
+	expectTypeOf(value).toBe<UnknownNotPrimitive<bigint>>();
 };
 
 const assertNotPrimitiveUnknownCheck = (value: unknown) => {
 	isAssert.not.primitive(value);
 	// eslint-disable-next-line @typescript-eslint/no-restricted-types
-	expectTypeOf(value).toEqualTypeOf<object>();
+	expectTypeOf(value).toBe<object>();
 };
 
 const assertNotPrimitiveGenericCheck = <T>(value: T) => {
@@ -456,28 +462,28 @@ const assertNotPrimitiveGenericCheck = <T>(value: T) => {
 
 const assertNotNamedUndefinedExportCheck = (value: 0 | false | '' | Null | undefined | 'ok') => {
 	assertNotUndefined(value);
-	expectTypeOf(value).toEqualTypeOf<0 | false | '' | Null | 'ok'>();
+	expectTypeOf(value).toBe<0 | false | '' | Null | 'ok'>();
 };
 
 const assertNotNamedNullOrUndefinedUnknownExportCheck = (value: unknown) => {
 	assertNotNullOrUndefined(value);
-	expectTypeOf(value).toEqualTypeOf<UnknownNotPrimitive<Null | undefined>>();
+	expectTypeOf(value).toBe<UnknownNotPrimitive<Null | undefined>>();
 };
 
 const assertNotNamedStringExportCheck = (value: string | number) => {
 	assertNotString(value);
-	expectTypeOf(value).toEqualTypeOf<number>();
+	expectTypeOf(value).toBe<number>();
 };
 
 const assertNotNamedStringUnknownExportCheck = (value: unknown) => {
 	assertNotString(value);
-	expectTypeOf(value).toEqualTypeOf<UnknownNotPrimitive<string>>();
+	expectTypeOf(value).toBe<UnknownNotPrimitive<string>>();
 };
 
 const assertNotNamedPrimitiveUnknownExportCheck = (value: unknown) => {
 	assertNotPrimitive(value);
 	// eslint-disable-next-line @typescript-eslint/no-restricted-types
-	expectTypeOf(value).toEqualTypeOf<object>();
+	expectTypeOf(value).toBe<object>();
 };
 
 const assertNotCallableDoesNotExistCheck = (value: string | undefined) => {
@@ -512,7 +518,7 @@ const assertNotBlobDoesNotExistCheck = (value: Blob | File | string) => {
 
 const assertNotMapDoesNotExistCheck = (value: Map<string, number> | string) => {
 	// @ts-expect-error -- Structural object types such as `Map` can be assignable in TypeScript without matching the runtime brand check.
-	isAssert.not.map(value); // eslint-disable-line @typescript-eslint/no-unsafe-call, unicorn/no-array-callback-reference
+	isAssert.not.map(value); // eslint-disable-line @typescript-eslint/no-unsafe-call
 	const _: Map<string, number> | string = value;
 };
 
@@ -535,7 +541,7 @@ nonNegativeNumberCheck(42);
 positiveIntegerCheck(42);
 negativeIntegerCheck(-1);
 nonNegativeIntegerCheck(0);
-infiniteCheck(Number.POSITIVE_INFINITY);
+infiniteCheck(Infinity);
 integerCheck(1);
 directInstanceOfCheck(5);
 directInstanceOfSubclassCheck(new TypeError('🦄'));
@@ -592,7 +598,7 @@ assertNotNamedStringExportCheck(1);
 assertNotNamedStringUnknownExportCheck(1);
 assertNotNamedPrimitiveUnknownExportCheck({});
 assertNotCallableDoesNotExistCheck('🦄');
-assertNotNumberDoesNotExistCheck(Number.NaN);
+assertNotNumberDoesNotExistCheck(NaN);
 assertNotIntegerDoesNotExistCheck(1.5);
 assertNotObjectDoesNotExistCheck('🦄');
 assertNotBlobDoesNotExistCheck('🦄');

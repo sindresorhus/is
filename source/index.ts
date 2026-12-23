@@ -186,11 +186,7 @@ const getObjectType = (value: unknown): ObjectTypeName | undefined => {
 		return 'Error';
 	}
 
-	if (isObjectTypeName(objectTypeName)) {
-		return objectTypeName;
-	}
-
-	return undefined;
+	return isObjectTypeName(objectTypeName) ? objectTypeName : undefined;
 };
 
 function detect(value: unknown): TypeName {
@@ -436,11 +432,7 @@ export function isAll(predicate: Predicate | readonly Predicate[], ...values: un
 		validatePredicateArray(predicateArray, values.length === 0);
 
 		const combinedPredicate = (value: unknown) => predicateArray.every(singlePredicate => singlePredicate(value));
-		if (values.length === 0) {
-			return combinedPredicate;
-		}
-
-		return predicateOnArray(Array.prototype.every, combinedPredicate, values);
+		return values.length === 0 ? combinedPredicate : predicateOnArray(Array.prototype.every, combinedPredicate, values);
 	}
 
 	return predicateOnArray(Array.prototype.every, predicate as Predicate, values);
@@ -462,11 +454,7 @@ export function isAny(predicate: Predicate | readonly Predicate[], ...values: un
 		validatePredicateArray(predicateArray, values.length === 0);
 
 		const combinedPredicate = (value: unknown) => predicateArray.some(singlePredicate => singlePredicate(value));
-		if (values.length === 0) {
-			return combinedPredicate;
-		}
-
-		return predicateOnArray(Array.prototype.some, combinedPredicate, values);
+		return values.length === 0 ? combinedPredicate : predicateOnArray(Array.prototype.some, combinedPredicate, values);
 	}
 
 	return predicateOnArray(Array.prototype.some, predicate as Predicate, values);
@@ -480,16 +468,8 @@ export function isOptional<T>(value: unknown, predicate: (value: unknown) => val
 export function isArray<T, Guard extends TypeGuard<T>>(value: unknown, assertion: Guard): value is Array<GuardedType<Guard>>;
 export function isArray<T = unknown>(value: unknown, assertion?: (value: T) => value is T): value is T[];
 export function isArray<T = unknown>(value: unknown, assertion?: (value: T) => value is T): value is T[] {
-	if (!Array.isArray(value)) {
-		return false;
-	}
-
-	if (!isFunction(assertion)) {
-		return true;
-	}
-
 	// eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-	return value.every(element => assertion(element));
+	return Array.isArray(value) && (!isFunction(assertion) || value.every(element => assertion(element)));
 }
 
 export function isArrayBuffer(value: unknown): value is ArrayBuffer {
@@ -585,11 +565,7 @@ export function isDate(value: unknown): value is Date {
 // Keep subclasses in the false branch, since only direct instances pass this check.
 // eslint-disable-next-line @typescript-eslint/no-restricted-types -- Primitive values are assignable to their wrapper types, but cannot be instances.
 export function isDirectInstanceOf<T>(instance: unknown, class_: Class<T>): instance is T & object & {readonly __directInstanceBrand: true} {
-	if (!isObject(instance)) {
-		return false;
-	}
-
-	return Object.getPrototypeOf(instance) === class_.prototype;
+	return isObject(instance) && Object.getPrototypeOf(instance) === class_.prototype;
 }
 
 export function isEmptyArray(value: unknown): value is never[] {
@@ -621,16 +597,13 @@ export function isEnumCase<T = unknown>(value: unknown, targetEnum: T): value is
 	const enumObject = targetEnum as Record<PropertyKey, unknown>;
 
 	return Object.entries(enumObject).some(([key, enumValue]) => {
-		if (!isString(enumValue)) {
-			return enumValue === value;
+		if (enumValue !== value) {
+			return false;
 		}
 
 		const numericKey = Number(key);
-		if (Number.isNaN(numericKey) || String(numericKey) !== key) {
-			return enumValue === value;
-		}
-
-		return enumValue === value && !(Object.hasOwn(enumObject, enumValue) && enumObject[enumValue] === numericKey);
+		const isReverseMapping = isString(enumValue) && !Number.isNaN(numericKey) && String(numericKey) === key && Object.hasOwn(enumObject, enumValue) && enumObject[enumValue] === numericKey;
+		return !isReverseMapping;
 	});
 }
 
@@ -647,7 +620,7 @@ export function isEvenInteger(value: unknown): boolean {
 
 // Example: `is.falsy = (value: unknown): value is (not true | 0 | '' | undefined | null) => Boolean(value);`
 export function isFalsy(value: unknown): value is Falsy {
-	return !value;
+	return !isTruthy(value);
 }
 
 export function isFiniteNumber<Input>(value: Input): value is NumericGuardResult<Input, FiniteNumber>;
@@ -682,10 +655,10 @@ export function isGeneratorFunction(value: unknown): value is GeneratorFunction 
 	return getObjectType(value) === 'GeneratorFunction';
 }
 
-const NODE_TYPE_ELEMENT = 1; // eslint-disable-line @typescript-eslint/naming-convention
-const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml'; // eslint-disable-line @typescript-eslint/naming-convention
+const NODE_TYPE_ELEMENT = 1;
+const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 
-const DOM_PROPERTIES_TO_CHECK: Array<(keyof HTMLElement)> = [ // eslint-disable-line @typescript-eslint/naming-convention
+const DOM_PROPERTIES_TO_CHECK: Array<(keyof HTMLElement)> = [
 	'innerHTML',
 	'ownerDocument',
 	'style',
@@ -699,12 +672,13 @@ export function isHtmlElement(value: unknown): value is HTMLElement {
 		&& isString((value as HTMLElement).nodeName)
 		&& (value as HTMLElement).namespaceURI === HTML_NAMESPACE
 		&& !isPlainObject(value)
+		// eslint-disable-next-line unicorn/no-computed-property-existence-check -- DOM properties are inherited.
 		&& DOM_PROPERTIES_TO_CHECK.every(property => property in value);
 }
 
 export function isInfinite<Input>(value: Input): value is NumericGuardResult<Input, PositiveInfinity | NegativeInfinity>;
 export function isInfinite(value: unknown): boolean {
-	return value === Number.POSITIVE_INFINITY || value === Number.NEGATIVE_INFINITY;
+	return value === Infinity || value === -Infinity;
 }
 
 export function isInRange(value: number, range: number | readonly [number, number]): value is number {
@@ -733,6 +707,7 @@ export function isInt8Array(value: unknown): value is Int8Array {
 
 export function isInteger<Input>(value: Input): value is NumericGuardResult<Input, Integer>;
 export function isInteger(value: unknown): boolean {
+	// eslint-disable-next-line unicorn/prefer-number-is-safe-integer -- Safe integers have a separate guard.
 	return Number.isInteger(value);
 }
 
@@ -829,21 +804,14 @@ export function isObject(value: unknown): value is object {
 }
 
 export function isObservable(value: unknown): value is ObservableLike {
-	if (!value) {
+	if (isFalsy(value)) {
 		return false;
 	}
 
-	// eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-	if (Symbol.observable !== undefined && value === (value as any)[Symbol.observable]?.()) {
-		return true;
-	}
-
-	// eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-	if (isFunction((value as any)['@@observable']) && value === (value as any)['@@observable']()) {
-		return true;
-	}
-
-	return false;
+	// eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, unicorn/no-nonstandard-builtin-properties -- Support the Symbol.observable proposal.
+	return (Symbol.observable !== undefined && value === (value as any)[Symbol.observable]?.())
+		// eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+		|| (isFunction((value as any)['@@observable']) && value === (value as any)['@@observable']());
 }
 
 export function isOddInteger<Input>(value: Input): value is NumericGuardResult<Input, OddInteger>;
@@ -864,6 +832,7 @@ export function isPlainObject<Value = unknown>(value: unknown): value is Record<
 	// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
 	const prototype = Object.getPrototypeOf(value);
 
+	// eslint-disable-next-line unicorn/no-computed-property-existence-check -- Inherited symbols also disqualify a plain object.
 	return (prototype === null || prototype === Object.prototype || Object.getPrototypeOf(prototype) === null) && !(Symbol.toStringTag in value) && !(Symbol.iterator in value);
 }
 
@@ -916,7 +885,6 @@ export function isSymbol(value: unknown): value is symbol {
 }
 
 // Example: `is.truthy = (value: unknown): value is (not false | not 0 | not '' | not undefined | not null) => Boolean(value);`
-// eslint-disable-next-line unicorn/prefer-native-coercion-functions
 export function isTruthy<T>(value: T | Falsy): value is T {
 	return Boolean(value);
 }
@@ -929,11 +897,7 @@ type ResolveTypesOfTypeGuardsTuple<Guards> = {
 type MatchedTuple<Guards extends Array<TypeGuard<unknown>>> = ResolveTypesOfTypeGuardsTuple<Guards> & (number extends Guards['length'] ? {readonly __tupleLikeBrand: true} : unknown);
 
 export function isTupleLike<T extends Array<TypeGuard<unknown>>>(value: unknown, guards: readonly [...T]): value is MatchedTuple<T> {
-	if (isArray(guards) && isArray(value) && guards.length === value.length) {
-		return guards.every((guard, index) => guard(value[index]));
-	}
-
-	return false;
+	return isArray(guards) && isArray(value) && guards.length === value.length && guards.every((guard, index) => guard(value[index]));
 }
 
 export function isTypedArray(value: unknown): value is TypedArray {
@@ -964,7 +928,7 @@ export function isUrlInstance(value: unknown): value is URL {
 	return getObjectType(value) === 'URL';
 }
 
-// eslint-disable-next-line unicorn/prevent-abbreviations
+// eslint-disable-next-line unicorn/name-replacements -- Match URLSearchParams.
 export function isUrlSearchParams(value: unknown): value is URLSearchParams {
 	return getObjectType(value) === 'URLSearchParams';
 }
@@ -1432,11 +1396,13 @@ export function assertAll(predicate: Predicate | readonly Predicate[], ...values
 		throw new TypeError('Invalid number of values');
 	}
 
-	if (!isAll(predicate, ...values)) {
-		const predicateFunction = predicate as Predicate;
-		const expectedType = !Array.isArray(predicate) && isIsMethodName(predicateFunction.name) ? methodTypeMap[predicateFunction.name] : 'predicate returns truthy for all values';
-		throw new TypeError(typeErrorMessageMultipleValues(expectedType, values));
+	if (isAll(predicate, ...values)) {
+		return;
 	}
+
+	const predicateFunction = predicate as Predicate;
+	const expectedType = !Array.isArray(predicate) && isIsMethodName(predicateFunction.name) ? methodTypeMap[predicateFunction.name] : 'predicate returns truthy for all values';
+	throw new TypeError(typeErrorMessageMultipleValues(expectedType, values));
 }
 
 export function assertAny(predicate: Predicate | readonly Predicate[], ...values: unknown[]): void | never {
@@ -1444,11 +1410,13 @@ export function assertAny(predicate: Predicate | readonly Predicate[], ...values
 		throw new TypeError('Invalid number of values');
 	}
 
-	if (!isAny(predicate, ...values)) {
-		const predicates = Array.isArray(predicate) ? predicate as readonly Predicate[] : [predicate as Predicate];
-		const expectedTypes = predicates.map(singlePredicate => isIsMethodName(singlePredicate.name) ? methodTypeMap[singlePredicate.name] : 'predicate returns truthy for any value');
-		throw new TypeError(typeErrorMessageMultipleValues(expectedTypes, values));
+	if (isAny(predicate, ...values)) {
+		return;
 	}
+
+	const predicates = Array.isArray(predicate) ? predicate as readonly Predicate[] : [predicate as Predicate];
+	const expectedTypes = predicates.map(singlePredicate => isIsMethodName(singlePredicate.name) ? methodTypeMap[singlePredicate.name] : 'predicate returns truthy for any value');
+	throw new TypeError(typeErrorMessageMultipleValues(expectedTypes, values));
 }
 
 export function assertOptional<T>(value: unknown, assertion: (value: unknown, message?: string) => asserts value is T, message?: string): asserts value is T | undefined {
@@ -1986,7 +1954,7 @@ export function assertUrlInstance(value: unknown, message?: string): asserts val
 	}
 }
 
-// eslint-disable-next-line unicorn/prevent-abbreviations
+// eslint-disable-next-line unicorn/name-replacements -- Match URLSearchParams.
 export function assertUrlSearchParams(value: unknown, message?: string): asserts value is URLSearchParams {
 	if (!isUrlSearchParams(value)) {
 		throw new TypeError(message ?? typeErrorMessage('URLSearchParams', value));
